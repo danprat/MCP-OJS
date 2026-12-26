@@ -8,7 +8,7 @@
  *   php plugins/generic/lorenzoOjsMcp/tools/dev/admin.php remove-role|add-role <username> <journalPath> <roleId>
  */
 
-require '/var/www/html/tools/bootstrap.php';
+require dirname(__DIR__, 5) . '/tools/bootstrap.php';
 
 use APP\core\Application;
 use APP\facades\Repo;

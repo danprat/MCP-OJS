@@ -102,12 +102,12 @@ class AuditLog
         return preg_replace('/' . preg_quote(CredentialRepository::TOKEN_PREFIX, '/') . '[A-Za-z0-9_-]{8,}/', CredentialRepository::TOKEN_PREFIX . '[redacted]', $text);
     }
 
-    /** Tool calls of a credential in the last seconds (rate limit). */
+    /** Tool calls of a credential in the last seconds (rate limit), login_as and logout_as included. */
     public function countRecentCalls(int $credentialId, int $seconds): int
     {
         return DB::table(SchemaMigration::TABLE_AUDIT)
             ->where('credential_id', $credentialId)
-            ->where('event', self::EVENT_TOOL)
+            ->whereNotNull('tool')
             ->where('created_at', '>=', date('Y-m-d H:i:s', time() - $seconds))
             ->count();
     }

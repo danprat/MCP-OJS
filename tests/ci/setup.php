@@ -13,6 +13,11 @@
  *       registers the plugin version, creates the tables, makes sure there are two journals,
  *       enables the plugin in all of them; prints the journals and a manager of the first one
  *   php plugins/generic/lorenzoOjsMcp/tests/ci/setup.php credential <username> <name> <journalPaths,> <tools,|all|read> [noconfirm]
+ *       [impersonate]
+ *   php plugins/generic/lorenzoOjsMcp/tests/ci/setup.php login-as-users <journalPath>
+ *       creates authors with plain and all-digit usernames, and an account without roles
+ *   php plugins/generic/lorenzoOjsMcp/tests/ci/setup.php expire-login-as <credentialId>
+ *   php plugins/generic/lorenzoOjsMcp/tests/ci/setup.php disable|enable <username>
  *   php plugins/generic/lorenzoOjsMcp/tests/ci/setup.php revoke <credentialId>
  *   php plugins/generic/lorenzoOjsMcp/tests/ci/setup.php audit <credentialId>
  *   php plugins/generic/lorenzoOjsMcp/tests/ci/setup.php remove-role|add-role <username> <journalPath> <roleId>
@@ -27,10 +32,12 @@ use APP\plugins\generic\lorenzoOjsMcp\classes\security\CredentialRepository;
 use APP\plugins\generic\lorenzoOjsMcp\classes\tools\bridges\BridgeRegistry;
 use APP\plugins\generic\lorenzoOjsMcp\classes\tools\ToolRegistry;
 use Illuminate\Support\Facades\DB;
+use PKP\core\Core;
 use PKP\core\Registry;
 use PKP\db\DAORegistry;
 use PKP\plugins\PluginRegistry;
 use PKP\security\Role;
+use PKP\security\Validation;
 use PKP\site\VersionCheck;
 use PKP\userGroup\relationships\UserUserGroup;
 use PKP\userGroup\UserGroup;
@@ -48,6 +55,11 @@ class LorenzoOjsMcpCiSetup extends \PKP\cliTool\CommandLineTool
             'credential' => $this->credential(...$args),
             'revoke' => ['revoked' => (new CredentialRepository())->revoke((int) $args[0], 1)],
             'audit' => $this->audit((int) $args[0]),
+            'login-as-users' => $this->loginAsUsers(...$args),
+            'expire-login-as' => ['expired' => DB::table(SchemaMigration::TABLE_CREDENTIALS)
+                ->where('credential_id', (int) $args[0])
+                ->update(['act_as_expires_at' => date('Y-m-d H:i:s', time() - 60)])],
+            'disable', 'enable' => $this->setDisabled($args[0], $command === 'disable'),
             'remove-role', 'add-role' => $this->role($command, ...$args),
             default => throw new \InvalidArgumentException("Unknown command {$command}"),
         };
@@ -125,7 +137,7 @@ class LorenzoOjsMcpCiSetup extends \PKP\cliTool\CommandLineTool
         ];
     }
 
-    private function credential(string $username, string $name, string $paths, string $tools, string $flag = ''): array
+    private function credential(string $username, string $name, string $paths, string $tools, string ...$flags): array
     {
         $user = Repo::user()->getByUsername($username, true);
         $contextIds = array_map(fn ($p) => Application::getContextDAO()->getByPath($p)->getId(), explode(',', $paths));
@@ -134,8 +146,50 @@ class LorenzoOjsMcpCiSetup extends \PKP\cliTool\CommandLineTool
             'read' => ToolRegistry::readOnlyNames(),
             default => explode(',', $tools),
         };
-        [$credential, $token] = (new CredentialRepository())->create($user->getId(), $name, $contextIds, $names, $flag !== 'noconfirm', null, $user->getId());
+        [$credential, $token] = (new CredentialRepository())->create($user->getId(), $name, $contextIds, $names, !in_array('noconfirm', $flags, true), null, $user->getId(), in_array('impersonate', $flags, true));
         return ['id' => $credential->id, 'token' => $token];
+    }
+
+    /**
+     * Accounts for the Login As tests: an author; an author whose username is a number that is
+     * nobody's ID; an author whose username is the ID of the first one; an account without roles.
+     */
+    private function loginAsUsers(string $path): array
+    {
+        $context = Application::getContextDAO()->getByPath($path);
+        $group = UserGroup::withContextIds([$context->getId()])->withRoleIds([Role::ROLE_ID_AUTHOR])->orderBy('user_group_id')->first();
+        $create = function (string $username, bool $author) use ($group, $context): array {
+            $user = Repo::user()->getByUsername($username, true);
+            if (!$user) {
+                $user = Repo::user()->newDataObject();
+                $user->setUsername($username);
+                $user->setEmail("loginas{$username}@example.org");
+                $user->setPassword(Validation::encryptCredentials($username, bin2hex(random_bytes(12))));
+                $user->setGivenName("User {$username}", $context->getPrimaryLocale());
+                $user->setCountry('US');
+                $user->setDateRegistered(Core::getCurrentDate());
+                $user->setDisabled(false);
+                Repo::user()->add($user);
+                $user = Repo::user()->getByUsername($username, true);
+                if ($author) {
+                    Repo::userGroup()->assignUserToGroup($user->getId(), $group->id);
+                }
+            }
+            return ['id' => $user->getId(), 'username' => $username];
+        };
+        $author = $create('mcpciauthor', true);
+        return [
+            'author' => $author,
+            'digits' => $create('2026001234', true),
+            'collision' => $create((string) $author['id'], true),
+            'noRoles' => $create('mcpcinoroles', false),
+        ];
+    }
+
+    private function setDisabled(string $username, bool $disabled): array
+    {
+        Repo::user()->edit(Repo::user()->getByUsername($username, true), ['disabled' => $disabled]);
+        return ['disabled' => $disabled];
     }
 
     /** The audit rows of a credential, and whether any audit row anywhere holds a token. */

@@ -37,6 +37,9 @@ class ToolRegistryTest extends PKPTestCase
             $this->assertFalse($tool->destructive && !$tool->write, "{$name} is destructive but not a write tool.");
             // Readers never get any tool.
             $this->assertNotContains(Role::ROLE_ID_READER, $tool->roles, $name);
+            if ($tool->plugin !== null) {
+                continue; // Tools of other plugins (e.g. reviewer_link_audit, for managers) set their own roles.
+            }
             if (str_starts_with($name, 'reviewer_')) {
                 $this->assertSame(ToolRegistry::REVIEWERS, $tool->roles, $name);
             } elseif (str_starts_with($name, 'author_')) {

@@ -76,6 +76,15 @@ class Credential
         return $this->actAsUserId;
     }
 
+    /**
+     * The account of a Login As session that is over (expired, or its target can no longer be
+     * used) and that nobody has ended yet with logout_as or replaced with login_as.
+     */
+    public function lapsedActAsUserId(): ?int
+    {
+        return $this->activeActAsUserId() === null ? $this->actAsUserId : null;
+    }
+
     public function isRevoked(): bool
     {
         return $this->revokedAt !== null;

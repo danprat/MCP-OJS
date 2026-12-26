@@ -205,6 +205,80 @@ setup('add-role', MANAGER, J1, '16')
 r = tool(T, 'update_journal_settings', {'contactPhone': '1'})
 check('the role back gives them back', not r['isError'], r)
 
+# --- Login As ----------------------------------------------------------------------------------
+people = setup('login-as-users', J1)
+AUTHOR, DIGITS, COLLISION, NOROLES = (people[k] for k in ('author', 'digits', 'collision', 'noRoles'))
+login = setup('credential', MANAGER, 'CI login as', J1, 'all', 'noconfirm', 'impersonate')
+TL = login['token']
+
+
+def account(token=None, **args):
+    """Username the credential's calls run as, or the error code."""
+    r = tool(token or TL, 'list_journals', args)
+    return r['error'] if r['isError'] else r['data']['account']['username']
+
+
+def events():
+    return [(e['event'], e['acting_user_id']) for e in setup('audit', str(login['id']))['rows'] if e['event'].startswith('impersonation.')]
+
+
+check('Login As: login_as and logout_as hidden without the permission', not {'login_as', 'logout_as'} & set(all_names) and 'whoami' in all_names, all_names)
+check('Login As: login_as and logout_as listed with it', {'login_as', 'logout_as'} <= set(names(TL)))
+unknown, known = (tool(T, 'list_journals', {'actAs': u})['error'] for u in ('nobody-has-this-name', AUTHOR['username']))
+check('Login As: without the permission, known and unknown users get the same refusal', unknown == known == 'impersonation_not_allowed', (unknown, known))
+r = tool(TL, 'logout_as')
+check('Login As: logout_as without a session returns no internal fields', not r['isError'] and not [k for k in r['data'] if k.startswith('_')], r)
+check('Login As: logout_as without a session is not a session stop', events() == [], events())
+
+r = tool(TL, 'login_as', {'username': AUTHOR['username']})
+check('Login As: login_as by username', not r['isError'] and account() == AUTHOR['username'], r)
+r = tool(TL, 'login_as', {'username': DIGITS['username']})
+check('Login As: an all-digit username is a username', not r['isError'] and account() == DIGITS['username'], r)
+r = tool(TL, 'login_as', {'username': COLLISION['username']})
+check('Login As: a username equal to the ID of someone else is still the username', not r['isError'] and account() == COLLISION['username'], r)
+r = tool(TL, 'login_as', {'userId': AUTHOR['id']})
+check('Login As: login_as by userId', not r['isError'] and account() == AUTHOR['username'], r)
+r = tool(TL, 'login_as', {'userId': AUTHOR['id'], 'username': DIGITS['username']})
+check('Login As: userId and username of different accounts are refused', r['error'] == 'conflicting_arguments' and account() == AUTHOR['username'], r)
+tool(TL, 'logout_as')
+check('Login As: logout_as returns to the owner', account() == MANAGER, account())
+check('Login As: actAs with an all-digit username', account(actAs=DIGITS['username']) == DIGITS['username'], account(actAs=DIGITS['username']))
+check('Login As: actAs that is an ID and a username of two accounts is refused', account(actAs=str(AUTHOR['id'])) == 'ambiguous_user', account(actAs=str(AUTHOR['id'])))
+check('Login As: actAs with a user ID', account(actAs=str(DIGITS['id'])) == DIGITS['username'], account(actAs=str(DIGITS['id'])))
+
+tool(TL, 'login_as', {'username': AUTHOR['username']})
+setup('expire-login-as', str(login['id']))
+check('Login As: after expiry a call is refused, not run as the owner', account() == 'impersonation_expired', account())
+check('Login As: the refusal repeats until the agent chooses', account() == 'impersonation_expired', account())
+check('Login As: actAs still works after expiry', account(actAs=DIGITS['username']) == DIGITS['username'])
+r = tool(TL, 'whoami')
+check('Login As: whoami tells the session is over', not r['isError'] and r['data']['loginAsExpired'] is True and r['data']['impersonating'] is False, r)
+tool(TL, 'logout_as')
+check('Login As: logout_as ends the expired session', account() == MANAGER, account())
+check('Login As: the end of the expired session is audited', events()[-1] == ('impersonation.stop', AUTHOR['id']), events())
+
+tool(TL, 'login_as', {'username': AUTHOR['username']})
+setup('disable', AUTHOR['username'])
+before_stops = len(events())
+check('Login As: a disabled target ends the session, not the caution', [account(), account()] == ['impersonation_expired'] * 2)
+check('Login As: that end is audited once', events()[before_stops:] == [('impersonation.stop', AUTHOR['id'])], events())
+setup('enable', AUTHOR['username'])
+check('Login As: enabling the target again does not resume the session', account() == 'impersonation_expired', account())
+setup('remove-role', MANAGER, J1, '16')
+r = tool(TL, 'logout_as')
+check('Login As: an owner who lost the manager role can still log out', not r['isError'] and 'logout_as' not in names(TL), r)
+setup('add-role', MANAGER, J1, '16')
+
+batch = [{'jsonrpc': '2.0', 'id': i, 'method': 'tools/call', 'params': {'name': n, 'arguments': a}} for i, (n, a) in enumerate([
+    ('login_as', {'username': AUTHOR['username']}), ('list_journals', {}), ('logout_as', {}), ('list_journals', {})])]
+s, _, text = http('POST', 'index/api/v1/mcp', batch, {'Content-Type': 'application/json', 'Accept': 'application/json', 'Authorization': 'Bearer ' + TL})
+data = [m['result']['structuredContent'] for m in json.loads(text)]
+check('Login As: login_as and logout_as apply inside a batch', [data[1]['account']['username'], data[3]['account']['username']] == [AUTHOR['username'], MANAGER], data)
+
+admin = setup('credential', 'admin', 'CI admin login as', J1, 'all', 'noconfirm', 'impersonate')
+r = tool(admin['token'], 'login_as', {'username': NOROLES['username']})
+check('Login As: a target without a role in the journals is refused', r['error'] == 'no_journal_for_target' and account(admin['token']) == 'admin', r)
+
 # --- Revocation and audit ----------------------------------------------------------------------
 setup('revoke', str(narrow['id']))
 s, _, _, _ = call(TN, 'tools/list')

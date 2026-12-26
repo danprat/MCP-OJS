@@ -162,8 +162,10 @@ The first number of the version names the OJS line (5 = OJS 3.5). OMP and OPS ar
 
 A single **Site Administrator** or **Journal Manager** credential with **Allow Login As (impersonation)** enabled (off by default) can act as any administrable user in OJS (reviewers, authors, editors, copyeditors) using either:
 
-- **Stateful session:** `login_as(userId | username, durationMinutes?)` and `logout_as()` (auto-expires after 60 minutes by default, max 480 minutes; inspect with `whoami`).
-- **Per-call override:** pass optional `actAs: "<userId or username>"` to any tool call without changing the credential's active session.
+- **Stateful session:** `login_as(userId | username, durationMinutes?)` and `logout_as()` (auto-expires after 60 minutes by default, max 480 minutes; inspect with `whoami`). The switch belongs to the credential, so every client using the same token changes account too: use one credential per client, or `actAs`.
+- **Per-call override:** pass optional `actAs: "<userId or username>"` to any tool call without changing the credential's active session. A value that is the ID of one account and the username of another is refused (`ambiguous_user`); `login_as` takes `userId` and `username` separately, and a `username` is never read as an ID.
+
+When a Login As session ends by itself (it expired, or the target was disabled, removed or can no longer be administered), the next calls are refused with `impersonation_expired` instead of running as the credential owner. Call `logout_as` to continue as the owner, or `login_as` to start again; calls with `actAs` keep working.
 
 Security and blind-review guarantees:
 - **OJS authorization:** Every Login As target is checked on every request with `Validation::canAdminister($targetId, $ownerId)`. Disabled accounts, site administrators (for non-admin managers), and users outside a manager's journals are rejected.
@@ -388,7 +390,8 @@ PHPUnit tests (`tests/`: class loading against pkp-lib, locales, tokens, audit s
 
 1. [`tests/ci/setup.php`](tests/ci/setup.php) `install`: registers the plugin version, creates the tables, adds a second journal (nobody has a role in it) and enables the plugin in every journal;
 2. the PHPUnit tests above;
-3. [`tests/ci/mcp_test.py`](tests/ci/mcp_test.py) against the running OJS, over HTTP: authentication (no token, unknown token, `X-MCP-Token`), `initialize`/notifications/`ping`, `tools/list` per credential (narrow, read-only, full; tools of OJSBR plugins not installed hidden), reading tools on the dataset submissions, authorization (tool and journal outside the credential, journal where the account has no role, submission of another journal), preview then `confirm=true` write through the OJS validation, SSE with progress, a role removed and given back between calls, revocation, and the audit log (calls, previews and refusals recorded; no token, no content). It runs as a manager of the dataset journal who is not a site administrator. Locally: `OJS_BASE=http://localhost:8090/index.php OJS_PHP="docker exec -w /var/www/html lorenzoojsmcp-ojs-1 php" python3 tests/ci/mcp_test.py`.
+3. [`tests/ci/mcp_test.py`](tests/ci/mcp_test.py) against the running OJS, over HTTP: authentication (no token, unknown token, `X-MCP-Token`), `initialize`/notifications/`ping`, `tools/list` per credential (narrow, read-only, full; tools of OJSBR plugins not installed hidden), reading tools on the dataset submissions, authorization (tool and journal outside the credential, journal where the account has no role, submission of another journal), preview then `confirm=true` write through the OJS validation, SSE with progress, a role removed and given back between calls, Login As (all-digit usernames, expiry, disabled target, batches, targets without a role), revocation, and the audit log (calls, previews and refusals recorded; no token, no content). It runs as a manager of the dataset journal who is not a site administrator. Locally: `OJS_BASE=http://localhost:8090/index.php OJS_PHP="docker exec -w /var/www/html lorenzoojsmcp-ojs-1 php" python3 tests/ci/mcp_test.py`;
+4. the Login As workflow [`tools/dev/impersonation_workflow_test.py`](tools/dev/impersonation_workflow_test.py) on the journals of `tools/dev/seed.php`.
 
 ## Limitations
 

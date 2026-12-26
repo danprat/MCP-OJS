@@ -108,5 +108,10 @@ class CredentialTest extends PKPTestCase
         $active = $this->credential(['allow_impersonation' => 1, 'act_as_user_id' => 5, 'act_as_expires_at' => date('Y-m-d H:i:s', time() + 3600)]);
         $this->assertTrue($active->allowImpersonation);
         $this->assertSame(5, $active->activeActAsUserId());
+
+        // Only a session that is over and not yet ended is "lapsed".
+        $this->assertNull($default->lapsedActAsUserId());
+        $this->assertNull($active->lapsedActAsUserId());
+        $this->assertSame(5, $expired->lapsedActAsUserId());
     }
 }

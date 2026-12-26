@@ -18,7 +18,6 @@ namespace APP\plugins\generic\lorenzoOjsMcp\classes\tools;
 
 use APP\core\Application;
 use APP\facades\Repo;
-use APP\notification\NotificationManager;
 use APP\plugins\generic\lorenzoOjsMcp\classes\mcp\ToolContext;
 use APP\plugins\generic\lorenzoOjsMcp\classes\mcp\ToolDefinition;
 use APP\plugins\generic\lorenzoOjsMcp\classes\mcp\ToolError;
@@ -623,18 +622,6 @@ class ReviewerTools
                 ->withUserId($ctx->session->user->getId())
                 ->withType(Notification::NOTIFICATION_TYPE_REVIEW_ASSIGNMENT)
                 ->delete();
-
-            (new NotificationManager())->updateNotification(
-                Application::get()->getRequest(),
-                [
-                    Notification::NOTIFICATION_TYPE_PENDING_EXTERNAL_REVISIONS,
-                    Notification::NOTIFICATION_TYPE_PENDING_INTERNAL_REVISIONS,
-                    Notification::NOTIFICATION_TYPE_ALL_REVIEWS_IN,
-                ],
-                null,
-                Application::ASSOC_TYPE_REVIEW_ROUND,
-                $round->getId()
-            );
 
             Repo::eventLog()->add(Repo::eventLog()->newDataObject([
                 'assocType' => PKPApplication::ASSOC_TYPE_SUBMISSION,

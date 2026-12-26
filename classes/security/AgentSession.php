@@ -163,12 +163,18 @@ class AgentSession
         return false;
     }
 
+    /** Checked before a target is looked up, so a refusal does not tell whether an account exists. */
+    public function requireImpersonation(): void
+    {
+        if (!$this->ownerCanImpersonate()) {
+            throw ToolError::denied('impersonation_not_allowed', 'This credential is not allowed to use Login As (impersonation).');
+        }
+    }
+
     /** Validate that the credential owner may act as the target user right now. */
     public function validateImpersonationTarget(User $target): void
     {
-        if (!$this->credential->allowImpersonation || !$this->ownerCanImpersonate()) {
-            throw ToolError::denied('impersonation_not_allowed', 'This credential is not allowed to use Login As (impersonation).');
-        }
+        $this->requireImpersonation();
         if ($target->getDisabled()) {
             throw ToolError::denied('account_disabled', 'The target account is disabled and cannot be impersonated.');
         }

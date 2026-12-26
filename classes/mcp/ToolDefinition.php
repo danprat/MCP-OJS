@@ -57,7 +57,7 @@ class ToolDefinition
         if ($allowImpersonation && !$this->asOwner) {
             $schema['properties']['actAs'] = [
                 'type' => 'string',
-                'description' => 'Optional per-call Login As override: target user ID (e.g. "4") or username to act as for this call only.',
+                'description' => 'Act as this user ID (e.g. "4") or username for this call only (Login As).',
             ];
         }
         $description = $this->description;
