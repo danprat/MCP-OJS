@@ -9,8 +9,9 @@
  * @class PeopleTools
  *
  * @brief Users of a journal, for its managers: a profile with roles, inviting people to roles
- *  (the 3.5 invitation flow, UserRoleAssignmentInvite: the person accepts by email), adding and
- *  removing roles of existing accounts, disabling and editing accounts. Changing an account
+ *  (the 3.5 invitation flow, UserRoleAssignmentInvite: the person accepts by email), creating an
+ *  account at once (as the core's user form: the person gets a random password by email, the agent
+ *  never sees it), adding and removing roles of existing accounts, disabling and editing accounts. Changing an account
  *  needs Validation::canAdminister(), as in the core's user grid: a journal manager can only
  *  change people whose roles are all in journals they manage.
  */
@@ -22,9 +23,14 @@ use APP\plugins\generic\mcpOjs\classes\mcp\ToolContext;
 use APP\plugins\generic\mcpOjs\classes\mcp\ToolDefinition;
 use APP\plugins\generic\mcpOjs\classes\mcp\ToolError;
 use Carbon\Carbon;
+use Illuminate\Mail\Events\MessageSent;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Mail;
 use PKP\core\Core;
+use PKP\db\DAORegistry;
 use PKP\invitation\core\enums\ValidationContext;
 use PKP\invitation\invitations\userRoleAssignment\UserRoleAssignmentInvite;
+use PKP\mail\mailables\UserCreated;
 use PKP\security\Role;
 use PKP\security\Validation;
 use PKP\user\User;
@@ -33,6 +39,9 @@ use PKP\userGroup\UserGroup;
 
 class PeopleTools
 {
+    /** Shortest random password of a new account, when the site asks for less. */
+    protected const PASSWORD_LENGTH = 12;
+
     /** @return ToolDefinition[] */
     public static function definitions(): array
     {
@@ -68,6 +77,27 @@ class PeopleTools
                 ], 'required' => ['userGroupIds']],
                 ToolRegistry::MANAGERS,
                 self::inviteUser(...),
+                write: true,
+            ),
+            new ToolDefinition(
+                'create_user',
+                'Create account',
+                'Create an account at once, with user groups of the journal (author, reviewer, section editor, journal editor...), without waiting for an invitation to be accepted. OJS emails the person the username and a random password, to be changed at the first login; with sendEmail=false nothing is sent, and the person sets a password with "Forgot your password?". The password is never returned. Prefer invite_user when the person has not agreed to have an account.',
+                'users',
+                ['properties' => [
+                    'email' => ['type' => 'string'],
+                    'givenName' => $multilingual,
+                    'familyName' => $multilingual,
+                    'userGroupIds' => $groups,
+                    'username' => ['type' => 'string', 'description' => 'Lowercase letters, digits, - and _. Default: made from the name.'],
+                    'affiliation' => $multilingual,
+                    'country' => ['type' => 'string', 'description' => 'ISO 3166-1 alpha-2.'],
+                    'interests' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Review interests.'],
+                    'masthead' => ['type' => 'boolean', 'description' => 'Show on the journal masthead. Default false.'],
+                    'sendEmail' => ['type' => 'boolean', 'description' => 'Email the person the username and password. Default true.'],
+                ], 'required' => ['email', 'givenName', 'userGroupIds']],
+                ToolRegistry::MANAGERS,
+                self::createUser(...),
                 write: true,
             ),
             new ToolDefinition(
@@ -263,6 +293,125 @@ class PeopleTools
         $invitation->setExpiryDate(Carbon::now()->addDays(30));
         $invitation->invite();
         return ['applied' => true, 'invitationId' => $invitation->getId(), 'status' => $invitation->getStatus()?->value] + $plan;
+    }
+
+    public static function createUser(ToolContext $ctx, array $args): array
+    {
+        $context = $ctx->context();
+        $email = trim((string) $ctx->arg('email', ''));
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw ToolError::invalid('invalid_argument', '"email" is not a valid address.');
+        }
+        if ($existing = Repo::user()->getByEmail($email, true)) {
+            $reachable = $ctx->session->isSiteAdmin()
+                || UserGroup::withContextIds([$context->getId()])->withUserIds([$existing->getId()])->exists();
+            throw ToolError::invalid('email_exists', $reachable
+                ? "An account with this email exists (userId {$existing->getId()}): add the user groups with assign_user_roles."
+                : 'An account with this email exists, without a role in this journal: a site administrator can add it.');
+        }
+
+        $data = [];
+        foreach (['givenName', 'familyName', 'affiliation'] as $field) {
+            $value = $ctx->arg($field);
+            if ($value === null) {
+                continue;
+            }
+            if (!is_array($value)) {
+                throw ToolError::invalid('invalid_argument', "\"{$field}\" must be an object locale => text.");
+            }
+            $data[$field] = array_filter(array_map(fn ($text) => trim((string) $text), $value), fn ($text) => $text !== '');
+        }
+        // Accounts belong to the site: OJS needs the name in the site's primary locale.
+        $locale = DAORegistry::getDAO('SiteDAO')->getSite()->getPrimaryLocale();
+        if (empty($data['givenName'][$locale])) {
+            throw ToolError::invalid('invalid_argument', "\"givenName\" is required in \"{$locale}\", the primary language of the site.");
+        }
+
+        $username = strtolower(trim((string) $ctx->arg('username', '')));
+        $given = $username !== '';
+        if (!$given) {
+            $username = Validation::suggestUsername($data['givenName'][$locale], $data['familyName'][$locale] ?? null);
+            if (!self::validUsername($username)) {
+                // A name that leaves nothing usable in ASCII.
+                $username = Validation::suggestUsername(trim(preg_replace('/[^a-z0-9]+/', '-', strtolower(strstr($email, '@', true))), '-') ?: 'user');
+            }
+        }
+        if (!self::validUsername($username)) {
+            throw ToolError::invalid('invalid_argument', '"username" may only have lowercase letters, digits, and - or _ between them.');
+        }
+        if ($given && Repo::user()->getByUsername($username, true)) {
+            throw ToolError::invalid('username_exists', "The username \"{$username}\" is taken.");
+        }
+
+        $groups = self::groups($ctx);
+        $interests = is_array($ctx->arg('interests')) ? array_values(array_filter(array_map('strval', $ctx->arg('interests')))) : [];
+        $country = strtoupper(trim((string) $ctx->arg('country', '')));
+        $plan = array_filter([
+            'username' => $username,
+            'email' => $email,
+            ...$data,
+            'country' => $country,
+            'interests' => $interests,
+            'userGroups' => array_values(array_map(fn ($g) => $g->getLocalizedData('name'), $groups)),
+        ]);
+        $sendEmail = $ctx->boolArg('sendEmail', true);
+        $plan['sendEmail'] = $sendEmail;
+        $managing = array_filter($groups, fn ($g) => (int) $g->roleId === Role::ROLE_ID_MANAGER);
+        if ($managing) {
+            $plan['warning'] = 'Full access to the journal, with its settings and users: ' . implode(', ', array_map(fn ($g) => $g->getLocalizedData('name'), $managing)) . '.';
+        }
+        if (!$ctx->confirmed()) {
+            return $ctx->preview("Create the account \"{$username}\" for {$email} as " . implode(', ', $plan['userGroups']) . ($sendEmail ? ', and email the person a password.' : ', without telling the person by email.'), $plan);
+        }
+
+        $password = Validation::generatePassword(max(self::PASSWORD_LENGTH, (int) DAORegistry::getDAO('SiteDAO')->getSite()->getMinPasswordLength()));
+        $user = Repo::user()->newDataObject($data + [
+            'userName' => $username,
+            'email' => $email,
+            'country' => $country ?: null,
+            'password' => Validation::encryptCredentials($username, $password),
+            'mustChangePassword' => true,
+            'dateRegistered' => Core::getCurrentDate(),
+            'inlineHelp' => 1,
+        ]);
+        $userId = Repo::user()->add($user);
+        $user = Repo::user()->get($userId, true);
+        if ($interests) {
+            Repo::userInterest()->setInterestsForUser($user, $interests);
+        }
+        foreach ($groups as $group) {
+            Repo::userGroup()->assignUserToGroup($userId, $group->id, Core::getCurrentDate(), null, $ctx->boolArg('masthead'));
+        }
+
+        $result = ['applied' => true, 'userId' => $userId];
+        $setPassword = 'the person can set a password with "Forgot your password?" on the login page.';
+        if (!$sendEmail) {
+            return $result + ['emailSent' => false, 'note' => "No email was sent, as asked: {$setPassword}"] + $plan;
+        }
+
+        $mailable = new UserCreated($context, $password);
+        $template = Repo::emailTemplate()->getByKey($context->getId(), UserCreated::getEmailTemplateKey());
+        $mailable->recipients($user)
+            ->sender($ctx->session->user)
+            ->replyTo($context->getData('contactEmail'), $context->getData('contactName'))
+            ->subject($template->getLocalizedData('subject'))
+            ->body($template->getLocalizedData('body'));
+        // OJS's mailer logs a failure instead of throwing it: only a message that was handed to the
+        // mail server fires MessageSent.
+        $emailSent = false;
+        Event::listen(MessageSent::class, function () use (&$emailSent) {
+            $emailSent = true;
+        });
+        Mail::send($mailable);
+        return $result + ['emailSent' => $emailSent]
+            + ($emailSent ? [] : ['note' => "The account exists, but the email could not be sent: {$setPassword}"])
+            + $plan;
+    }
+
+    /** The rule of OJS's FormValidatorUsername. */
+    protected static function validUsername(string $username): bool
+    {
+        return (bool) preg_match('/^[a-z0-9]+([\-_][a-z0-9]+)*$/D', $username);
     }
 
     public static function assignRoles(ToolContext $ctx, array $args): array

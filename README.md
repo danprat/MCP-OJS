@@ -4,13 +4,13 @@
 
 <p>
   <strong>Native Model Context Protocol (MCP) server plugin for Open Journal Systems (OJS) 3.5</strong><br />
-  Connect Claude Code, Codex, Cursor, VS Code, Gemini CLI, Claude Desktop, and any MCP client directly to your journal's full editorial, reviewer, and author workflows through <strong>124 tools</strong>.
+  Connect Claude Code, Codex, Cursor, VS Code, Gemini CLI, Claude Desktop, and any MCP client directly to your journal's full editorial, reviewer, and author workflows through <strong>125 tools</strong>.
 </p>
 
 <p>
   <a href="https://pkp.sfu.ca/ojs/"><img src="https://img.shields.io/badge/OJS-3.5.0.6%2B-brightgreen" alt="OJS 3.5.0.6+" /></a>
-  <a href="version.xml"><img src="https://img.shields.io/badge/version-5.4.0.3-blue" alt="Version 5.4.0.3" /></a>
-  <a href="#tool-reference"><img src="https://img.shields.io/badge/tools-124%20(79%20core%20%2B%2045%20bridges)-blueviolet" alt="124 Tools (79 core + 45 bridges)" /></a>
+  <a href="version.xml"><img src="https://img.shields.io/badge/version-5.4.1.0-blue" alt="Version 5.4.1.0" /></a>
+  <a href="#tool-reference"><img src="https://img.shields.io/badge/tools-125%20(80%20core%20%2B%2045%20bridges)-blueviolet" alt="125 Tools (80 core + 45 bridges)" /></a>
   <a href="https://modelcontextprotocol.io"><img src="https://img.shields.io/badge/MCP-2025--11--25-purple" alt="MCP 2025-11-25" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-lightgrey" alt="License GPL-3.0" /></a>
 </p>
@@ -38,7 +38,7 @@ MCP OJS embeds a stateless Streamable HTTP MCP server right inside OJS 3.5 — n
 
 | Capability | Details |
 | :--- | :--- |
-| **124 Tools Across 18 Categories** | **79 core tools** covering editorial triage (`get_my_tasks`), submissions, decisions, peer review, reviewer & author self-service, discussions, publishing, galleys, issues, DOIs, users, settings, payments, stats, and plugins — plus **45 bridge tools** across **27 OJSBR ecosystem plugins**. |
+| **125 Tools Across 18 Categories** | **80 core tools** covering editorial triage (`get_my_tasks`), submissions, decisions, peer review, reviewer & author self-service, discussions, publishing, galleys, issues, DOIs, users, settings, payments, stats, and plugins — plus **45 bridge tools** across **27 OJSBR ecosystem plugins**. |
 | **Zero OJS Core Modifications** | Delegates directly to OJS 3.5 repositories, forms, decision steps, policies, and mailers (`Repo::publication()->publish()`, `AddParticipantForm`, reviewer forms, etc.) so emails, activity logs, and notifications stay identical to the UI. |
 | **Per-Agent Scoped Credentials** | Issue as many named Bearer tokens (`ojsmcp_…`) as you need ("Codex – production", "Cloud – staging"). Each token is SHA-256 hashed at rest, scoped to specific journals and tools, and re-authorized live against OJS roles on every call. |
 | **Preview-Before-Write Safety** | Every mutating tool (`✎`) validates through OJS core and returns a preview first (including planned emails and file promotions). Changes apply only when re-invoked with `confirm=true`. |
@@ -52,7 +52,7 @@ MCP OJS embeds a stateless Streamable HTTP MCP server right inside OJS 3.5 — n
 
 | Application | Branch | Plugin Release | Tested On |
 | :--- | :--- | :--- | :--- |
-| OJS 3.5.x | [`stable-3_5_0`](../../tree/stable-3_5_0) *(default)* | `5.4.0.3` | OJS **3.5.0.6** (`pkp-lib 3_5_0-6`), PHP 8.2 / 8.3, MariaDB 11.4 / MySQL / PostgreSQL |
+| OJS 3.5.x | [`stable-3_5_0`](../../tree/stable-3_5_0) *(default)* | `5.4.1.0` | OJS **3.5.0.6** (`pkp-lib 3_5_0-6`), PHP 8.2 / 8.3, MariaDB 11.4 / MySQL / PostgreSQL |
 
 The first number of the version identifies the OJS line (`5.x` = OJS 3.5). OMP and OPS are not supported.
 
@@ -88,7 +88,7 @@ Choose one installation source:
   ```
 - **Package locally from source:**
   ```bash
-  git archive --format=tar.gz --prefix="mcpOjs/" -o mcpOjs-5.4.0.3.tar.gz HEAD
+  git archive --format=tar.gz --prefix="mcpOjs/" -o mcpOjs-5.4.1.0.tar.gz HEAD
   ```
 
 Then install it into OJS:
@@ -325,7 +325,7 @@ Legend: `✎` changes OJS (preview first, then `confirm=true`) · `⚠` sensitiv
 
 Output fields use stable English names (`submissionId`, `stage` as a word, multilingual fields as `{locale: value}` maps). Full parameter schemas and descriptions are exposed dynamically through `tools/list`.
 
-### Category Overview (124 Tools)
+### Category Overview (125 Tools)
 
 | Group | Categories | Tools |
 | :--- | :--- | :---: |
@@ -335,11 +335,11 @@ Output fields use stable English names (`submissionId`, `stage` as a word, multi
 | **Reviewer & Author Workflows** | `reviewer` (6), `author` (6) | **12** |
 | **Discussions, Publications & Files** | `discussions` (5), `publication` (5), `files` (4) | **14** |
 | **Issues & DOIs** | `issues` (4), `dois` (4) | **8** |
-| **Users, Settings, Payments, Stats & Plugins** | `users` (7), `settings` (4), `payments` (4), `stats` (2), `plugins` (5) | **22** |
+| **Users, Settings, Payments, Stats & Plugins** | `users` (8), `settings` (4), `payments` (4), `stats` (2), `plugins` (5) | **23** |
 | **OJSBR Ecosystem Plugin Bridges** | `ojsbr` (27 plugins) | **45** |
-| **Total** | **18 categories** | **124** |
+| **Total** | **18 categories** | **125** |
 
-### Core Tools (79)
+### Core Tools (80)
 
 <details>
 <summary><strong>Journal & Impersonation</strong> (5 tools)</summary>
@@ -447,13 +447,14 @@ Output fields use stable English names (`submissionId`, `stage` as a word, multi
 </details>
 
 <details>
-<summary><strong>Users, Settings, Payments, Stats & Plugins</strong> (22 tools)</summary>
+<summary><strong>Users, Settings, Payments, Stats & Plugins</strong> (23 tools)</summary>
 
 | Category | Tool | Flags | Description |
 | :--- | :--- | :---: | :--- |
 | users | `search_users` |  | People with a role in the journal, by name, email or user group, with their user groups (to pick userId and userGroupId for assign_participant). |
 | users | `get_user` |  | A user of the journal: names, email, affiliation, ORCID, country, review interests, the user groups the person has in this journal (with dates), whether the account is disabled, registration and last login. |
 | users | `invite_user` | ✎ | Invite a person to one or more user groups of the journal with the OJS invitation flow: the person receives an email and accepts (creating an account if needed). Give an email for someone new, or userId for an existing account. |
+| users | `create_user` | ✎ | Create an account at once, with user groups of the journal (author, reviewer, section editor, journal editor...). OJS emails the person the username and a random password, to be changed at the first login; the agent never sees it. With `sendEmail=false` nothing is sent, and the person sets a password with *Forgot your password?*. |
 | users | `assign_user_roles` | ✎ | Add an existing account to user groups of the journal directly (no invitation), e.g. make a registered user a reviewer. |
 | users | `remove_user_roles` | ✎⚠ | End the membership of a user in user groups of the journal (the history of past roles is kept, as in OJS 3.5). |
 | users | `set_user_status` | ✎⚠ | Disable an account (the person can no longer log in) or enable it again. Only for accounts the bound account may administer. |
