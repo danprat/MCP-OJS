@@ -81,6 +81,7 @@ The first number of the version names the OJS line (5 = OJS 3.5). OMP and OPS ar
 |---|---|---|---|
 | journal | `list_journals` |  | Journals this credential can use now, with the roles of the bound OJS account in each. Use the "path" as the "journal" argument of the other tools. |
 | journal | `get_journal` |  | Settings of a journal an editor works with: sections, user groups (for assigning participants), file types (genres), review defaults, languages and contact. |
+| submissions | `get_my_tasks` |  | What waits for the account now, most pressing first: late reviews, submissions without an editor, reviews and revisions received, decisions due, discussions to answer, DOI problems; for reviewers and authors (also with `actAs`), their own reviews and revisions. Each group has the total, its oldest items and the tools for the next step. |
 | submissions | `list_submissions` |  | Submissions of a journal visible to the account, paginated. "view" gives exactly the lists of the editorial dashboard (e.g. needs-editor, reviews-overdue, revisions-submitted); the other filters narrow it. Returns itemsMax (total after filters) and items. |
 | submissions | `get_submission` |  | Editorial metadata of a submission: current version (title, abstract, keywords, authors, section, issue, license, DOI, galleys) and the list of its versions. |
 | submissions | `get_submission_workflow` |  | Where a submission is in the workflow: stage, status, review rounds, decisions taken, participants of each stage, the stages the account works on, and the decisions the account may record now. |
@@ -391,7 +392,8 @@ PHPUnit tests (`tests/`: class loading against pkp-lib, locales, tokens, audit s
 1. [`tests/ci/setup.php`](tests/ci/setup.php) `install`: registers the plugin version, creates the tables, adds a second journal (nobody has a role in it) and enables the plugin in every journal;
 2. the PHPUnit tests above;
 3. [`tests/ci/mcp_test.py`](tests/ci/mcp_test.py) against the running OJS, over HTTP: authentication (no token, unknown token, `X-MCP-Token`), `initialize`/notifications/`ping`, `tools/list` per credential (narrow, read-only, full; tools of OJSBR plugins not installed hidden), reading tools on the dataset submissions, authorization (tool and journal outside the credential, journal where the account has no role, submission of another journal), preview then `confirm=true` write through the OJS validation, SSE with progress, a role removed and given back between calls, Login As (all-digit usernames, expiry, disabled target, batches, targets without a role), revocation, and the audit log (calls, previews and refusals recorded; no token, no content). It runs as a manager of the dataset journal who is not a site administrator. Locally: `OJS_BASE=http://localhost:8090/index.php OJS_PHP="docker exec -w /var/www/html lorenzoojsmcp-ojs-1 php" python3 tests/ci/mcp_test.py`;
-4. the Login As workflow [`tools/dev/impersonation_workflow_test.py`](tools/dev/impersonation_workflow_test.py) on the journals of `tools/dev/seed.php`.
+4. the Login As workflow [`tools/dev/impersonation_workflow_test.py`](tools/dev/impersonation_workflow_test.py) on the journals of `tools/dev/seed.php`;
+5. [`tests/ci/tasks_test.py`](tests/ci/tasks_test.py), on the same journals: `get_my_tasks` for the manager, editor, reviewer and author at every stage of a submission.
 
 ## Limitations
 

@@ -54,6 +54,7 @@ class ToolRegistry
             $tools = array_merge(
                 JournalTools::definitions(),
                 ImpersonationTools::definitions(),
+                TaskTools::definitions(),
                 SubmissionTools::definitions(),
                 WorkflowTools::definitions(),
                 ReviewTools::definitions(),

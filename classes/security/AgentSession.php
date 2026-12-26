@@ -337,11 +337,14 @@ class AgentSession
      */
     public function accessibleStages(Context $context, Submission $submission, array $allowedRoles = self::EDITORIAL_ROLES): array
     {
-        $roles = array_values(array_intersect($this->rolesIn($context->getId()), $allowedRoles));
-        if (!$roles) {
+        $roles = $this->rolesIn($context->getId());
+        if (!array_intersect($roles, $allowedRoles)) {
             return [];
         }
-        return Repo::user()->getAccessibleWorkflowStages($this->user->getId(), $context->getId(), $submission, $roles);
+        // OJS gets every role of the account and the result is narrowed afterwards: a manager who is
+        // the author of the submission must not count as a manager without an assignment, who sees all.
+        $stages = Repo::user()->getAccessibleWorkflowStages($this->user->getId(), $context->getId(), $submission, $roles);
+        return array_filter(array_map(fn (array $stageRoles) => array_values(array_intersect($stageRoles, $allowedRoles)), $stages));
     }
 
     /** The account works on that stage of the submission in one of the roles. */
