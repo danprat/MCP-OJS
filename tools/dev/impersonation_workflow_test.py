@@ -13,7 +13,7 @@ import datetime
 import json
 import sys
 sys.path.insert(0, __import__('os').path.dirname(__file__))
-from mcp import tool
+from mcp import call, tool
 
 T = sys.argv[1]
 J = 'journala'
@@ -92,6 +92,9 @@ check('4c: the editor is told by email that the reviewer accepted', answered.get
 detail_after = step('reviewer_get_assignment', {'reviewAssignmentId': raid})
 review_file_id = detail_after['reviewFiles'][0]['fileId']
 step('reviewer_get_file', {'reviewAssignmentId': raid, 'fileId': review_file_id, 'format': 'text'})
+_, answer = call(T, 'tools/call', {'name': 'reviewer_get_file', 'arguments': {'journal': 'journala', 'reviewAssignmentId': raid, 'fileId': review_file_id, 'format': 'file'}})
+blobs = [c['resource']['blob'] for c in answer['result']['content'] if c['type'] == 'resource']
+check('4b2: format=file sends the file once, as a resource', len(blobs) == 1 and json.dumps(answer).count(blobs[0]) == 1 and len(base64.b64decode(blobs[0])) == answer['result']['structuredContent']['size'], str(answer)[:400])
 step('reviewer_upload_attachment', {
     'reviewAssignmentId': raid,
     'fileName': 'reviewer-notes.txt',
