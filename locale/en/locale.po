@@ -348,6 +348,12 @@ msgstr "Journal overview"
 msgid "plugins.generic.lorenzoOjsMcp.tool.get_journal.description"
 msgstr "Sections, user groups, file types, review defaults and languages."
 
+msgid "plugins.generic.lorenzoOjsMcp.tool.get_my_tasks"
+msgstr "My tasks"
+
+msgid "plugins.generic.lorenzoOjsMcp.tool.get_my_tasks.description"
+msgstr "What waits for the account now: late reviews, revisions, decisions, discussions, DOI problems, with the next step of each."
+
 msgid "plugins.generic.lorenzoOjsMcp.tool.list_submissions"
 msgstr "List submissions"
 

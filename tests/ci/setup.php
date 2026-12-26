@@ -18,6 +18,10 @@
  *       creates authors with plain and all-digit usernames, and an account without roles
  *   php plugins/generic/lorenzoOjsMcp/tests/ci/setup.php expire-login-as <credentialId>
  *   php plugins/generic/lorenzoOjsMcp/tests/ci/setup.php disable|enable <username>
+ *   php plugins/generic/lorenzoOjsMcp/tests/ci/setup.php review-response-due <reviewAssignmentId> <YYYY-MM-DD>
+ *   php plugins/generic/lorenzoOjsMcp/tests/ci/setup.php author-assignment add|remove <username> <submissionId>
+ *   php plugins/generic/lorenzoOjsMcp/tests/ci/setup.php doi-error <submissionId>
+ *       publishes the submission with a DOI whose deposit failed
  *   php plugins/generic/lorenzoOjsMcp/tests/ci/setup.php revoke <credentialId>
  *   php plugins/generic/lorenzoOjsMcp/tests/ci/setup.php audit <credentialId>
  *   php plugins/generic/lorenzoOjsMcp/tests/ci/setup.php remove-role|add-role <username> <journalPath> <roleId>
@@ -31,14 +35,17 @@ use APP\plugins\generic\lorenzoOjsMcp\classes\migration\SchemaMigration;
 use APP\plugins\generic\lorenzoOjsMcp\classes\security\CredentialRepository;
 use APP\plugins\generic\lorenzoOjsMcp\classes\tools\bridges\BridgeRegistry;
 use APP\plugins\generic\lorenzoOjsMcp\classes\tools\ToolRegistry;
+use APP\submission\Submission;
 use Illuminate\Support\Facades\DB;
 use PKP\core\Core;
 use PKP\core\Registry;
 use PKP\db\DAORegistry;
+use PKP\doi\Doi;
 use PKP\plugins\PluginRegistry;
 use PKP\security\Role;
 use PKP\security\Validation;
 use PKP\site\VersionCheck;
+use PKP\stageAssignment\StageAssignment;
 use PKP\userGroup\relationships\UserUserGroup;
 use PKP\userGroup\UserGroup;
 
@@ -60,6 +67,9 @@ class LorenzoOjsMcpCiSetup extends \PKP\cliTool\CommandLineTool
                 ->where('credential_id', (int) $args[0])
                 ->update(['act_as_expires_at' => date('Y-m-d H:i:s', time() - 60)])],
             'disable', 'enable' => $this->setDisabled($args[0], $command === 'disable'),
+            'review-response-due' => ['changed' => DB::table('review_assignments')->where('review_id', (int) $args[0])->update(['date_response_due' => $args[1]])],
+            'author-assignment' => $this->authorAssignment(...$args),
+            'doi-error' => $this->doiError((int) $args[0]),
             'remove-role', 'add-role' => $this->role($command, ...$args),
             default => throw new \InvalidArgumentException("Unknown command {$command}"),
         };
@@ -184,6 +194,35 @@ class LorenzoOjsMcpCiSetup extends \PKP\cliTool\CommandLineTool
             'collision' => $create((string) $author['id'], true),
             'noRoles' => $create('mcpcinoroles', false),
         ];
+    }
+
+    /** The account also takes part in the submission as an author (role included). */
+    private function authorAssignment(string $action, string $username, string $submissionId): array
+    {
+        $user = Repo::user()->getByUsername($username, true);
+        $submission = Repo::submission()->get((int) $submissionId);
+        $group = UserGroup::withContextIds([$submission->getData('contextId')])->withRoleIds([Role::ROLE_ID_AUTHOR])->orderBy('user_group_id')->first();
+        if ($action === 'add') {
+            Repo::userGroup()->assignUserToGroup($user->getId(), $group->id);
+            Repo::stageAssignment()->build($submission->getId(), $group->id, $user->getId(), false, true);
+        } else {
+            StageAssignment::withSubmissionIds([$submission->getId()])->withUserId($user->getId())->withUserGroupId($group->id)->delete();
+            UserUserGroup::withUserId($user->getId())->withUserGroupIds([$group->id])->delete();
+        }
+        return ['done' => true];
+    }
+
+    private function doiError(int $submissionId): array
+    {
+        $submission = Repo::submission()->get($submissionId);
+        $contextDao = Application::getContextDAO();
+        $context = $contextDao->getById($submission->getData('contextId'));
+        $context->setData('enableDois', true);
+        $contextDao->updateObject($context);
+        $doiId = Repo::doi()->dao->insert(Repo::doi()->newDataObject(['doi' => "10.1234/ci.{$submissionId}", 'contextId' => $context->getId(), 'status' => Doi::STATUS_ERROR]));
+        DB::table('publications')->where('publication_id', $submission->getData('currentPublicationId'))->update(['doi_id' => $doiId, 'status' => Submission::STATUS_PUBLISHED]);
+        DB::table('submissions')->where('submission_id', $submissionId)->update(['status' => Submission::STATUS_PUBLISHED]);
+        return ['doiId' => $doiId];
     }
 
     private function setDisabled(string $username, bool $disabled): array

@@ -335,7 +335,8 @@ class McpServer
         $journals = array_map(fn (Context $c) => $c->getPath() . ' (' . $c->getLocalizedName() . ')', $this->session->contexts());
         $instructions = 'Editorial tools of Open Journal Systems, acting as the OJS account "' . $this->session->user->getUsername()
             . '" and limited to what that account may do. Journals: ' . ($journals ? implode('; ', $journals) : 'none available now') . '. '
-            . 'Pass "journal" (URL path) when there is more than one. Start with list_journals or list_submissions.';
+            . 'Pass "journal" (URL path) when there is more than one. Start with '
+            . ($this->session->credential->allowsTool('get_my_tasks') ? 'get_my_tasks (what needs attention now), ' : '') . 'list_journals or list_submissions.';
         if ($this->session->isImpersonating()) {
             $instructions .= ' Currently acting as "' . $this->session->user->getUsername() . '" via Login As (credential owner: "' . $this->session->ownerUser->getUsername() . '").';
         }
