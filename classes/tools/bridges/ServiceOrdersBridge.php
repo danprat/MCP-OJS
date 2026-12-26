@@ -1,7 +1,7 @@
 <?php
 
 /**
- * @file plugins/generic/lorenzoOjsMcp/classes/tools/bridges/ServiceOrdersBridge.php
+ * @file plugins/generic/mcpOjs/classes/tools/bridges/ServiceOrdersBridge.php
  *
  * Copyright (c) 2026 OJSBR (https://ojsbr.com)
  * Distributed under the GNU GPL v3. For full terms see the file docs/COPYING.
@@ -14,15 +14,15 @@
  *  billed: it always needs confirmation.
  */
 
-namespace APP\plugins\generic\lorenzoOjsMcp\classes\tools\bridges;
+namespace APP\plugins\generic\mcpOjs\classes\tools\bridges;
 
 use APP\core\Application;
 use APP\facades\Repo;
-use APP\plugins\generic\lorenzoOjsMcp\classes\mcp\ToolContext;
-use APP\plugins\generic\lorenzoOjsMcp\classes\mcp\ToolDefinition;
-use APP\plugins\generic\lorenzoOjsMcp\classes\mcp\ToolError;
-use APP\plugins\generic\lorenzoOjsMcp\classes\tools\Formatter;
-use APP\plugins\generic\lorenzoOjsMcp\classes\tools\ToolRegistry;
+use APP\plugins\generic\mcpOjs\classes\mcp\ToolContext;
+use APP\plugins\generic\mcpOjs\classes\mcp\ToolDefinition;
+use APP\plugins\generic\mcpOjs\classes\mcp\ToolError;
+use APP\plugins\generic\mcpOjs\classes\tools\Formatter;
+use APP\plugins\generic\mcpOjs\classes\tools\ToolRegistry;
 use ReflectionMethod;
 
 class ServiceOrdersBridge extends Bridge

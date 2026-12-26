@@ -1,7 +1,7 @@
 <?php
 
 /**
- * @file plugins/generic/lorenzoOjsMcp/classes/tools/TaskTools.php
+ * @file plugins/generic/mcpOjs/classes/tools/TaskTools.php
  *
  * Copyright (c) 2026 OJSBR (https://ojsbr.com)
  * Distributed under the GNU GPL v3. For full terms see the file docs/COPYING.
@@ -15,11 +15,11 @@
  *  a manager who is the author of a submission does not see its reviewers here either.
  */
 
-namespace APP\plugins\generic\lorenzoOjsMcp\classes\tools;
+namespace APP\plugins\generic\mcpOjs\classes\tools;
 
 use APP\facades\Repo;
-use APP\plugins\generic\lorenzoOjsMcp\classes\mcp\ToolContext;
-use APP\plugins\generic\lorenzoOjsMcp\classes\mcp\ToolDefinition;
+use APP\plugins\generic\mcpOjs\classes\mcp\ToolContext;
+use APP\plugins\generic\mcpOjs\classes\mcp\ToolDefinition;
 use APP\submission\Collector;
 use APP\submission\Submission;
 use Illuminate\Support\Facades\DB;

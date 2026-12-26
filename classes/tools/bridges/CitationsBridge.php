@@ -1,7 +1,7 @@
 <?php
 
 /**
- * @file plugins/generic/lorenzoOjsMcp/classes/tools/bridges/CitationsBridge.php
+ * @file plugins/generic/mcpOjs/classes/tools/bridges/CitationsBridge.php
  *
  * Copyright (c) 2026 OJSBR (https://ojsbr.com)
  * Distributed under the GNU GPL v3. For full terms see the file docs/COPYING.
@@ -12,13 +12,13 @@
  *  the plugin's processors and the journal's credentials (which never leave the server).
  */
 
-namespace APP\plugins\generic\lorenzoOjsMcp\classes\tools\bridges;
+namespace APP\plugins\generic\mcpOjs\classes\tools\bridges;
 
 use APP\facades\Repo;
-use APP\plugins\generic\lorenzoOjsMcp\classes\mcp\ToolContext;
-use APP\plugins\generic\lorenzoOjsMcp\classes\mcp\ToolDefinition;
-use APP\plugins\generic\lorenzoOjsMcp\classes\mcp\ToolError;
-use APP\plugins\generic\lorenzoOjsMcp\classes\tools\ToolRegistry;
+use APP\plugins\generic\mcpOjs\classes\mcp\ToolContext;
+use APP\plugins\generic\mcpOjs\classes\mcp\ToolDefinition;
+use APP\plugins\generic\mcpOjs\classes\mcp\ToolError;
+use APP\plugins\generic\mcpOjs\classes\tools\ToolRegistry;
 
 class CitationsBridge extends Bridge
 {

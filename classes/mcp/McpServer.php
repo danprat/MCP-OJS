@@ -1,7 +1,7 @@
 <?php
 
 /**
- * @file plugins/generic/lorenzoOjsMcp/classes/mcp/McpServer.php
+ * @file plugins/generic/mcpOjs/classes/mcp/McpServer.php
  *
  * Copyright (c) 2026 OJSBR (https://ojsbr.com)
  * Distributed under the GNU GPL v3. For full terms see the file docs/COPYING.
@@ -14,18 +14,18 @@
  *  request. Every tool call is written to the audit log, refused or failed ones included.
  */
 
-namespace APP\plugins\generic\lorenzoOjsMcp\classes\mcp;
+namespace APP\plugins\generic\mcpOjs\classes\mcp;
 
 use APP\core\Application;
 use APP\facades\Repo;
-use APP\plugins\generic\lorenzoOjsMcp\classes\migration\SchemaMigration;
-use APP\plugins\generic\lorenzoOjsMcp\classes\security\AgentSession;
-use APP\plugins\generic\lorenzoOjsMcp\classes\security\AuditLog;
-use APP\plugins\generic\lorenzoOjsMcp\classes\security\Credential;
-use APP\plugins\generic\lorenzoOjsMcp\classes\security\CredentialRepository;
-use APP\plugins\generic\lorenzoOjsMcp\classes\tools\ImpersonationTools;
-use APP\plugins\generic\lorenzoOjsMcp\classes\tools\ToolRegistry;
-use APP\plugins\generic\lorenzoOjsMcp\LorenzoOjsMcpPlugin;
+use APP\plugins\generic\mcpOjs\classes\migration\SchemaMigration;
+use APP\plugins\generic\mcpOjs\classes\security\AgentSession;
+use APP\plugins\generic\mcpOjs\classes\security\AuditLog;
+use APP\plugins\generic\mcpOjs\classes\security\Credential;
+use APP\plugins\generic\mcpOjs\classes\security\CredentialRepository;
+use APP\plugins\generic\mcpOjs\classes\tools\ImpersonationTools;
+use APP\plugins\generic\mcpOjs\classes\tools\ToolRegistry;
+use APP\plugins\generic\mcpOjs\McpOjsPlugin;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -51,7 +51,7 @@ class McpServer
     protected string $ip = '';
     protected string $userAgent = '';
 
-    public function __construct(protected LorenzoOjsMcpPlugin $plugin, protected ?Context $endpointContext)
+    public function __construct(protected McpOjsPlugin $plugin, protected ?Context $endpointContext)
     {
         $this->audit = new AuditLog();
     }
@@ -102,11 +102,11 @@ class McpServer
      */
     public static function unsupportedNotice(): ?string
     {
-        if (LorenzoOjsMcpPlugin::ojsSupported()) {
+        if (McpOjsPlugin::ojsSupported()) {
             return null;
         }
-        return 'The lorenzoOjsMcp tools are disabled on this site: it runs OJS ' . LorenzoOjsMcpPlugin::ojsVersion()
-            . ', older than OJS ' . LorenzoOjsMcpPlugin::MIN_OJS_VERSION . ', the version the plugin is certified on.'
+        return 'The mcpOjs tools are disabled on this site: it runs OJS ' . McpOjsPlugin::ojsVersion()
+            . ', older than OJS ' . McpOjsPlugin::MIN_OJS_VERSION . ', the version the plugin is certified on.'
             . ' No tool can read or change anything until the site administrator updates OJS.'
             . ' Tell the person this; do not answer from earlier results, which may be out of date.';
     }
@@ -198,7 +198,7 @@ class McpServer
         try {
             SchemaMigration::ensureUpToDate();
         } catch (Throwable $e) {
-            error_log('lorenzoOjsMcp: schema update check failed: ' . $e->getMessage());
+            error_log('mcpOjs: schema update check failed: ' . $e->getMessage());
         }
         $token = self::tokenOf($request);
         $repository = new CredentialRepository();
@@ -234,7 +234,7 @@ class McpServer
             return response()->json(
                 $this->error(null, self::INVALID_REQUEST, 'Unauthorized: ' . str_replace('_', ' ', $reason) . '.'),
                 Response::HTTP_UNAUTHORIZED,
-                ['WWW-Authenticate' => 'Bearer realm="OJS MCP", error="invalid_token"']
+                ['WWW-Authenticate' => 'Bearer realm="MCP OJS", error="invalid_token"']
             );
         }
 
@@ -324,7 +324,7 @@ class McpServer
         } catch (JsonRpcError $e) {
             return $this->error($id, $e->getCode(), $e->getMessage());
         } catch (Throwable $e) {
-            error_log('lorenzoOjsMcp: ' . $e);
+            error_log('mcpOjs: ' . $e);
             return $this->error($id, self::INTERNAL_ERROR, 'Internal error.');
         }
     }
@@ -356,8 +356,8 @@ class McpServer
             'protocolVersion' => in_array($requested, self::PROTOCOL_VERSIONS, true) ? $requested : self::PROTOCOL_VERSIONS[0],
             'capabilities' => ['tools' => ['listChanged' => false]],
             'serverInfo' => [
-                'name' => 'lorenzo-ojs-mcp',
-                'title' => 'OJS editorial (Lorenzo OJS MCP)',
+                'name' => 'mcp-ojs',
+                'title' => 'MCP OJS',
                 'version' => $this->plugin->getCurrentVersion()?->getVersionString() ?? '',
             ],
             'instructions' => $instructions,
@@ -400,7 +400,7 @@ class McpServer
     protected function pluginOnInAnyJournal(string $folder): bool
     {
         foreach ($this->session->contexts() as $context) {
-            if (\APP\plugins\generic\lorenzoOjsMcp\classes\tools\bridges\BridgeRegistry::pluginEnabled($folder, $context->getId())) {
+            if (\APP\plugins\generic\mcpOjs\classes\tools\bridges\BridgeRegistry::pluginEnabled($folder, $context->getId())) {
                 return true;
             }
         }
@@ -492,7 +492,7 @@ class McpServer
                 $context = $ctx->context();
                 $entry['contextId'] = $context->getId();
                 $callSession->requireRoles($context, $tool->roles, "The tool {$tool->name}");
-                if ($tool->plugin !== null && !\APP\plugins\generic\lorenzoOjsMcp\classes\tools\bridges\BridgeRegistry::pluginEnabled($tool->plugin, $context->getId())) {
+                if ($tool->plugin !== null && !\APP\plugins\generic\mcpOjs\classes\tools\bridges\BridgeRegistry::pluginEnabled($tool->plugin, $context->getId())) {
                     throw ToolError::invalid('plugin_not_enabled', "The tool {$tool->name} needs the plugin {$tool->plugin}, which is not installed or not on in this journal.");
                 }
             } else {
@@ -545,7 +545,7 @@ class McpServer
                 $this->finish($entry, $ctx, $started);
                 return $result;
             }
-            error_log('lorenzoOjsMcp: tool ' . $name . ' failed: ' . $e);
+            error_log('mcpOjs: tool ' . $name . ' failed: ' . $e);
             $entry['result'] = AuditLog::RESULT_ERROR;
             $entry['errorCode'] = 'exception';
             $entry['message'] = get_class($e);

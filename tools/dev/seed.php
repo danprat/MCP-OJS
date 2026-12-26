@@ -4,7 +4,7 @@
  * Test data for developing the plugin on the clean OJS of tools/dev/docker-compose.yml:
  * two journals, people with different roles and a few submissions. Idempotent.
  *
- *   docker compose -f tools/dev/docker-compose.yml -p lorenzoojsmcp exec ojs php plugins/generic/lorenzoOjsMcp/tools/dev/seed.php
+ *   docker compose -f tools/dev/docker-compose.yml -p mcpojs exec ojs php plugins/generic/mcpOjs/tools/dev/seed.php
  */
 
 require dirname(__DIR__, 5) . '/tools/bootstrap.php';
@@ -18,7 +18,7 @@ use PKP\security\Role;
 use PKP\stageAssignment\StageAssignment;
 use PKP\userGroup\UserGroup;
 
-class LorenzoOjsMcpSeed extends \PKP\cliTool\CommandLineTool
+class McpOjsSeed extends \PKP\cliTool\CommandLineTool
 {
     public function execute()
     {
@@ -89,9 +89,9 @@ class LorenzoOjsMcpSeed extends \PKP\cliTool\CommandLineTool
         }
 
         // Enable the plugin in both journals (as the plugins page does).
-        $plugin = PluginRegistry::loadPlugin('generic', 'lorenzoOjsMcp');
-        if (!\APP\plugins\generic\lorenzoOjsMcp\classes\migration\SchemaMigration::installed()) {
-            (new \APP\plugins\generic\lorenzoOjsMcp\classes\migration\SchemaMigration())->up();
+        $plugin = PluginRegistry::loadPlugin('generic', 'mcpOjs');
+        if (!\APP\plugins\generic\mcpOjs\classes\migration\SchemaMigration::installed()) {
+            (new \APP\plugins\generic\mcpOjs\classes\migration\SchemaMigration())->up();
         }
         foreach ($journals as $context) {
             $plugin->updateSetting($context->getId(), 'enabled', true, 'bool');
@@ -150,4 +150,4 @@ class LorenzoOjsMcpSeed extends \PKP\cliTool\CommandLineTool
     }
 }
 
-(new LorenzoOjsMcpSeed($argv ?? []))->execute();
+(new McpOjsSeed($argv ?? []))->execute();

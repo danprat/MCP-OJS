@@ -20,7 +20,7 @@ services:
     environment:
       SERVERNAME: localhost
     volumes:
-      - ../..:/var/www/html/plugins/generic/lorenzoOjsMcp
+      - ../..:/var/www/html/plugins/generic/mcpOjs
     depends_on:
       db:
         condition: service_healthy

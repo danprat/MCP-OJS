@@ -1,7 +1,7 @@
 <?php
 
 /**
- * @file plugins/generic/lorenzoOjsMcp/classes/migration/SchemaMigration.php
+ * @file plugins/generic/mcpOjs/classes/migration/SchemaMigration.php
  *
  * Copyright (c) 2026 OJSBR (https://ojsbr.com)
  * Distributed under the GNU GPL v3. For full terms see the file docs/COPYING.
@@ -12,13 +12,13 @@
  *  the journals each credential may use, and the audit log. The audit log has no foreign keys:
  *  it must outlive the credentials, users and journals it mentions.
  *
- *  The plugin was called ojsbrMcp before 5.3.0.0. On a site that had it, the first install (or
- *  enabling) of Lorenzo OJS MCP takes over its tables, with every credential and the whole audit
- *  log, and its settings (journals where it was on, rate limit...), and turns the old plugin off,
- *  so that only one plugin answers at /api/v1/mcp.
+ *  The plugin had two earlier names: ojsbrMcp (before 5.3.0.0) and lorenzoOjsMcp (5.3.0.0). On a
+ *  site that had either, the first install (or enabling) of MCP OJS takes over its tables, with
+ *  every credential and the whole audit log, and its settings (journals where it was on, rate
+ *  limit...), and turns the old plugin off, so that only one plugin answers at /api/v1/mcp.
  */
 
-namespace APP\plugins\generic\lorenzoOjsMcp\classes\migration;
+namespace APP\plugins\generic\mcpOjs\classes\migration;
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
@@ -27,19 +27,28 @@ use Illuminate\Support\Facades\Schema;
 
 class SchemaMigration extends Migration
 {
-    public const TABLE_CREDENTIALS = 'lorenzo_ojs_mcp_credentials';
-    public const TABLE_CREDENTIAL_CONTEXTS = 'lorenzo_ojs_mcp_credential_contexts';
-    public const TABLE_AUDIT = 'lorenzo_ojs_mcp_audit';
+    public const TABLE_CREDENTIALS = 'mcp_ojs_credentials';
+    public const TABLE_CREDENTIAL_CONTEXTS = 'mcp_ojs_credential_contexts';
+    public const TABLE_AUDIT = 'mcp_ojs_audit';
 
     /** plugin_settings name of the plugin (lowercase class name, as OJS stores it). */
-    public const PLUGIN_NAME = 'lorenzoojsmcpplugin';
+    public const PLUGIN_NAME = 'mcpojsplugin';
 
-    /** The former name of the plugin: its plugin_settings name and its tables. */
-    public const LEGACY_PLUGIN_NAME = 'ojsbrmcpplugin';
-    public const LEGACY_TABLES = [
-        self::TABLE_CREDENTIALS => 'ojsbr_mcp_credentials',
-        self::TABLE_CREDENTIAL_CONTEXTS => 'ojsbr_mcp_credential_contexts',
-        self::TABLE_AUDIT => 'ojsbr_mcp_audit',
+    /**
+     * The earlier names of the plugin, newest first: their plugin_settings name and their tables.
+     * Only used to bring an existing installation over (importLegacy()).
+     */
+    public const LEGACY_PLUGINS = [
+        'lorenzoojsmcpplugin' => [
+            self::TABLE_CREDENTIALS => 'lorenzo_ojs_mcp_credentials',
+            self::TABLE_CREDENTIAL_CONTEXTS => 'lorenzo_ojs_mcp_credential_contexts',
+            self::TABLE_AUDIT => 'lorenzo_ojs_mcp_audit',
+        ],
+        'ojsbrmcpplugin' => [
+            self::TABLE_CREDENTIALS => 'ojsbr_mcp_credentials',
+            self::TABLE_CREDENTIAL_CONTEXTS => 'ojsbr_mcp_credential_contexts',
+            self::TABLE_AUDIT => 'ojsbr_mcp_audit',
+        ],
     ];
 
     /** The tables exist (a plugin folder copied by hand never ran the migration). */
@@ -56,7 +65,7 @@ class SchemaMigration extends Migration
 
         if (!Schema::hasTable(self::TABLE_CREDENTIALS)) {
             Schema::create(self::TABLE_CREDENTIALS, function (Blueprint $table) {
-                $table->comment('Lorenzo OJS MCP: named credentials of AI agents, each bound to one OJS account.');
+                $table->comment('MCP OJS: named credentials of AI agents, each bound to one OJS account.');
                 $table->bigIncrements('credential_id');
                 $table->bigInteger('user_id')->comment('The OJS account the credential acts as.');
                 $table->string('name', 255);
@@ -74,23 +83,23 @@ class SchemaMigration extends Migration
                 $table->string('last_used_ip', 64)->nullable();
                 $table->dateTime('revoked_at')->nullable();
                 $table->bigInteger('revoked_by')->nullable();
-                $table->index(['user_id'], 'lorenzo_ojs_mcp_credentials_user_id');
+                $table->index(['user_id'], 'mcp_ojs_credentials_user_id');
             });
         }
 
         if (!Schema::hasTable(self::TABLE_CREDENTIAL_CONTEXTS)) {
             Schema::create(self::TABLE_CREDENTIAL_CONTEXTS, function (Blueprint $table) {
-                $table->comment('Lorenzo OJS MCP: the journals each credential may use.');
+                $table->comment('MCP OJS: the journals each credential may use.');
                 $table->bigInteger('credential_id');
                 $table->bigInteger('context_id');
                 $table->primary(['credential_id', 'context_id']);
-                $table->index(['context_id'], 'lorenzo_ojs_mcp_credential_contexts_context_id');
+                $table->index(['context_id'], 'mcp_ojs_credential_contexts_context_id');
             });
         }
 
         if (!Schema::hasTable(self::TABLE_AUDIT)) {
             Schema::create(self::TABLE_AUDIT, function (Blueprint $table) {
-                $table->comment('Lorenzo OJS MCP: every tool call, refused access and failure, and every change to a credential. Never holds tokens or editorial content.');
+                $table->comment('MCP OJS: every tool call, refused access and failure, and every change to a credential. Never holds tokens or editorial content.');
                 $table->bigIncrements('audit_id');
                 $table->dateTime('created_at');
                 $table->bigInteger('credential_id')->nullable();
@@ -108,9 +117,9 @@ class SchemaMigration extends Migration
                 $table->string('ip', 64)->nullable();
                 $table->string('user_agent', 255)->nullable();
                 $table->integer('duration_ms')->nullable();
-                $table->index(['context_id', 'created_at'], 'lorenzo_ojs_mcp_audit_context');
-                $table->index(['credential_id', 'created_at'], 'lorenzo_ojs_mcp_audit_credential');
-                $table->index(['created_at'], 'lorenzo_ojs_mcp_audit_created');
+                $table->index(['context_id', 'created_at'], 'mcp_ojs_audit_context');
+                $table->index(['credential_id', 'created_at'], 'mcp_ojs_audit_credential');
+                $table->index(['created_at'], 'mcp_ojs_audit_created');
             });
         }
 
@@ -156,28 +165,23 @@ class SchemaMigration extends Migration
     }
 
     /**
-     * Take over the tables and settings of the plugin's former name (ojsbrMcp), once: the tables
-     * only while the new ones do not exist yet; a setting already saved under the new name wins.
+     * Take over the tables and settings of the plugin's earlier names, once and newest name first:
+     * the tables only while the new ones do not exist yet or are empty; a setting already saved
+     * under the new name wins.
      */
     public function importLegacy(): void
     {
-        $tookTables = false;
-        foreach (self::LEGACY_TABLES as $table => $legacy) {
-            if (!Schema::hasTable($legacy)) {
-                continue;
-            }
-            // New tables created empty before the old ones were taken over (the OJS installer
-            // installs every plugin found in the folder) give way to the old ones.
-            if (Schema::hasTable($table) && !DB::table($table)->exists() && DB::table($legacy)->exists()) {
-                Schema::drop($table);
-            }
-            if (!Schema::hasTable($table)) {
-                Schema::rename($legacy, $table);
-                $tookTables = true;
-            }
+        foreach (self::LEGACY_PLUGINS as $pluginName => $tables) {
+            $this->importLegacyPlugin($pluginName, $tables);
         }
+    }
 
-        $legacySettings = DB::table('plugin_settings')->where('plugin_name', self::LEGACY_PLUGIN_NAME)->get();
+    /** @param array<string, string> $tables New table name => the table under the earlier name */
+    protected function importLegacyPlugin(string $pluginName, array $tables): void
+    {
+        $tookTables = $this->takeOverTables($tables);
+
+        $legacySettings = DB::table('plugin_settings')->where('plugin_name', $pluginName)->get();
         if ($legacySettings->isEmpty()) {
             return;
         }
@@ -193,9 +197,42 @@ class SchemaMigration extends Migration
             }
         }
         DB::table('plugin_settings')
-            ->where('plugin_name', self::LEGACY_PLUGIN_NAME)
+            ->where('plugin_name', $pluginName)
             ->where('setting_name', 'enabled')
             ->update(['setting_value' => '0']);
+    }
+
+    /**
+     * Rename the tables of an earlier name to the new ones. Returns whether any was taken.
+     *
+     * @param array<string, string> $tables
+     */
+    protected function takeOverTables(array $tables): bool
+    {
+        // Credentials already here and another set under the earlier name: two separate
+        // installations. Their ids overlap, so mixing them could give a credential the journals of
+        // another one. The old tables are left untouched.
+        if (Schema::hasTable($tables[self::TABLE_CREDENTIALS])
+            && Schema::hasTable(self::TABLE_CREDENTIALS)
+            && DB::table(self::TABLE_CREDENTIALS)->exists()) {
+            return false;
+        }
+        $tookTables = false;
+        foreach ($tables as $table => $legacy) {
+            if (!Schema::hasTable($legacy)) {
+                continue;
+            }
+            // New tables created empty before the old ones were taken over (the OJS installer
+            // installs every plugin found in the folder) give way to the old ones.
+            if (Schema::hasTable($table) && !DB::table($table)->exists() && DB::table($legacy)->exists()) {
+                Schema::drop($table);
+            }
+            if (!Schema::hasTable($table)) {
+                Schema::rename($legacy, $table);
+                $tookTables = true;
+            }
+        }
+        return $tookTables;
     }
 
     public function down(): void

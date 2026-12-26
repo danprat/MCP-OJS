@@ -1,6 +1,6 @@
 <div align="center">
 
-<h1>MCP-OJS</h1>
+<h1>MCP OJS</h1>
 
 <p>
   <strong>Native Model Context Protocol (MCP) server plugin for Open Journal Systems (OJS) 3.5</strong><br />
@@ -9,7 +9,7 @@
 
 <p>
   <a href="https://pkp.sfu.ca/ojs/"><img src="https://img.shields.io/badge/OJS-3.5.0.6%2B-brightgreen" alt="OJS 3.5.0.6+" /></a>
-  <a href="version.xml"><img src="https://img.shields.io/badge/version-5.3.0.0-blue" alt="Version 5.3.0.0" /></a>
+  <a href="version.xml"><img src="https://img.shields.io/badge/version-5.4.0.0-blue" alt="Version 5.4.0.0" /></a>
   <a href="#tool-reference"><img src="https://img.shields.io/badge/tools-124%20(79%20core%20%2B%2045%20bridges)-blueviolet" alt="124 Tools (79 core + 45 bridges)" /></a>
   <a href="https://modelcontextprotocol.io"><img src="https://img.shields.io/badge/MCP-2025--11--25-purple" alt="MCP 2025-11-25" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-lightgrey" alt="License GPL-3.0" /></a>
@@ -28,13 +28,13 @@
 </div>
 
 > [!NOTE]
-> **MCP-OJS** is maintained at [`danprat/MCP-OJS`](https://github.com/danprat/MCP-OJS), building on [OJSBR's `lorenzoOjsMcp`](https://github.com/OJSBR/lorenzoOjsMcp). Inside OJS, the plugin directory remains `plugins/generic/lorenzoOjsMcp`, the admin menu appears under **Settings › Lorenzo OJS MCP**, and the extension hook is `LorenzoOjsMcp::tools` (with legacy `OjsbrMcp::tools` still supported).
+> **MCP OJS** is maintained at [`danprat/MCP-OJS`](https://github.com/danprat/MCP-OJS) and builds on the work of [OJSBR](https://github.com/OJSBR/lorenzoOjsMcp). Inside OJS, the plugin directory is `plugins/generic/mcpOjs`, the admin menu appears under **Settings › MCP OJS**, and the extension hook is `McpOjs::tools`.
 
 ---
 
-## Why MCP-OJS?
+## Why MCP OJS?
 
-MCP-OJS embeds a stateless Streamable HTTP MCP server right inside OJS 3.5 — no middleware, no external database, and zero modifications to OJS core.
+MCP OJS embeds a stateless Streamable HTTP MCP server right inside OJS 3.5 — no middleware, no external database, and zero modifications to OJS core.
 
 | Capability | Details |
 | :--- | :--- |
@@ -52,7 +52,7 @@ MCP-OJS embeds a stateless Streamable HTTP MCP server right inside OJS 3.5 — n
 
 | Application | Branch | Plugin Release | Tested On |
 | :--- | :--- | :--- | :--- |
-| OJS 3.5.x | [`stable-3_5_0`](../../tree/stable-3_5_0) *(default)* | `5.3.0.0` | OJS **3.5.0.6** (`pkp-lib 3_5_0-6`), PHP 8.2 / 8.3, MariaDB 11.4 / MySQL / PostgreSQL |
+| OJS 3.5.x | [`stable-3_5_0`](../../tree/stable-3_5_0) *(default)* | `5.4.0.0` | OJS **3.5.0.6** (`pkp-lib 3_5_0-6`), PHP 8.2 / 8.3, MariaDB 11.4 / MySQL / PostgreSQL |
 
 The first number of the version identifies the OJS line (`5.x` = OJS 3.5). OMP and OPS are not supported.
 
@@ -60,15 +60,16 @@ The first number of the version identifies the OJS line (`5.x` = OJS 3.5). OMP a
 > **Minimum OJS version: `3.5.0.6`.** On older OJS 3.5 releases the plugin still installs and its management page opens, but it displays a warning, disables credential creation, and returns `ojs_unsupported` on every tool call until OJS is upgraded. Clients stay connected so agents can report the exact reason instead of appearing offline.
 
 <details>
-<summary>Upgrading from legacy <code>ojsbrMcp</code></summary>
+<summary>Upgrading from an earlier plugin name</summary>
 
-Since `5.3.0.0`, the plugin folder is `lorenzoOjsMcp` (**Lorenzo OJS MCP**). To upgrade from `ojsbrMcp`:
+Since `5.4.0.0`, the plugin is **MCP OJS** and its folder is `mcpOjs`. Sites that installed it under an earlier name (`lorenzoOjsMcp` or `ojsbrMcp`) keep their data:
 
-1. Install this plugin as a new plugin.
-2. On install, it automatically migrates the existing tables (all credentials and the full audit log) and settings, enables itself in the same journals, and disables `ojsbrMcp`.
-3. Remove `plugins/generic/ojsbrMcp` from your server.
+1. Back up the database.
+2. Install this plugin as a new plugin.
+3. On install, it takes over the existing tables (all credentials and the full audit log) and settings, enables itself in the same journals, and turns the old plugin off.
+4. Remove the old folder from `plugins/generic/` on your server.
 
-The endpoint (`/api/v1/mcp`) and existing agent tokens stay unchanged. The old page URL (`ojsbrMcp`) redirects to `lorenzoOjsMcp`, and the legacy hook `OjsbrMcp::tools` continues to work alongside `LorenzoOjsMcp::tools`. If `/api/v1/mcp` returns `404` right after upgrading, clear the data cache under **Administration › Clear Data Caches**.
+The endpoint (`/api/v1/mcp`) and existing agent tokens stay unchanged. The old page URLs redirect to the new one, and tool hooks registered under the earlier names keep working. If `/api/v1/mcp` returns `404` right after upgrading, clear the data cache under **Administration › Clear Data Caches**.
 
 </details>
 
@@ -87,21 +88,21 @@ Choose one installation source:
   ```
 - **Package locally from source:**
   ```bash
-  git archive --format=tar.gz --prefix="lorenzoOjsMcp/" -o lorenzoOjsMcp-5.3.0.0.tar.gz HEAD
+  git archive --format=tar.gz --prefix="mcpOjs/" -o mcpOjs-5.4.0.0.tar.gz HEAD
   ```
 
 Then install it into OJS:
 
 - **Via OJS UI:** Go to **Settings › Website › Plugins › Upload a New Plugin** and upload the archive.
-- **Via CLI:** Extract into `plugins/generic/` so the directory is **`plugins/generic/lorenzoOjsMcp/version.xml`** (the folder name **must** be `lorenzoOjsMcp` to match `version.xml`), then register it:
+- **Via CLI:** Extract into `plugins/generic/` so the directory is **`plugins/generic/mcpOjs/version.xml`** (the folder name **must** be `mcpOjs` to match `version.xml`), then register it:
   ```bash
-  php lib/pkp/tools/installPluginVersion.php plugins/generic/lorenzoOjsMcp/version.xml
+  php lib/pkp/tools/installPluginVersion.php plugins/generic/mcpOjs/version.xml
   ```
 
 ### 2. Enable & Issue a Credential
 
-1. Enable **Lorenzo OJS MCP (AI agents)** in each journal that should expose MCP. Database tables are created automatically on install or first activation, and site-level enablement syncs automatically so the multi-journal endpoint works as soon as one journal turns it on.
-2. Open **Settings › Lorenzo OJS MCP** (or click *Credentials and audit* on the plugin row).
+1. Enable **MCP OJS (AI agents)** in each journal that should expose MCP. Database tables are created automatically on install or first activation, and site-level enablement syncs automatically so the multi-journal endpoint works as soon as one journal turns it on.
+2. Open **Settings › MCP OJS** (or click *Credentials and audit* on the plugin row).
 3. Create a named credential, choose the allowed journals and tools (*Read only* and *Full editor* presets are included), optionally set an expiry date, and copy the `ojsmcp_…` token (**shown once**).
 
 ### 3. Connect an MCP Client
@@ -248,7 +249,7 @@ flowchart TD
 - **Protocol Revisions:** `2025-11-25`, `2025-06-18`, `2025-03-26`, and `2024-11-05`.
 - **Server-Sent Events (SSE):** When the request's `Accept` header includes `text/event-stream`, responses stream over SSE. If `params._meta.progressToken` is supplied, the server emits `notifications/progress` events during execution (text extraction, DOI assignment and deposit, issue publication) followed by the final JSON-RPC response.
 - **Filtered Discovery:** `tools/list` exposes only the tools enabled on the credential that the active account can run in at least one permitted journal. Every call is still re-authorized independently.
-- **Extensibility:** Other OJS plugins can add or remove tools via the `LorenzoOjsMcp::tools` hook (legacy `OjsbrMcp::tools` is also dispatched).
+- **Extensibility:** Other OJS plugins can add or remove tools via the `McpOjs::tools` hook.
 
 ---
 
@@ -256,7 +257,7 @@ flowchart TD
 
 ### Credential Access Matrix
 
-Manage credentials under **Settings › Lorenzo OJS MCP** (or *Credentials and audit* in the plugins list).
+Manage credentials under **Settings › MCP OJS** (or *Credentials and audit* in the plugins list).
 
 | Role | Can View | Can Do |
 | :--- | :--- | :--- |
@@ -308,7 +309,7 @@ Shared discussion tools (`list_discussions`, `get_discussion`, `create_discussio
 
 ### Audit Log & Rate Limits
 
-Open **Settings › Lorenzo OJS MCP › Audit log** (filterable by credential, result, tool, and date range).
+Open **Settings › MCP OJS › Audit log** (filterable by credential, result, tool, and date range).
 
 - **Events logged:** Tool calls (`success`, `preview`, `denied`, `invalid`, `error`, `limited`), rejected authentication (`unauthenticated`: missing/invalid/revoked/expired token, disabled account), Login As transitions (`impersonation.start`, `impersonation.stop`), and credential lifecycle changes (created, revoked, journal removed).
 - **Recorded metadata:** Timestamp, credential, owner account, acting account (`acting_user_id`), acting manager (credential changes), journal, tool, submission ID, result, error code, IP, user agent, duration, and **identifiers/options only** (`journal`, `submissionId`, `decision`, `reviewAssignmentId`, `actAs`, `targetUserId`, `recommendation`, `saveDraft`, `confirm`, etc.).
@@ -570,22 +571,22 @@ Manager tools (invite to roles, add/remove roles, disable/edit accounts, journal
 Spin up a clean local OJS 3.5.0.6 + MariaDB environment with the plugin mounted and run the test suites:
 
 ```bash
-docker compose -f tools/dev/docker-compose.yml -p lorenzoojsmcp up -d   # clean OJS 3.5.0.6 + MariaDB
+docker compose -f tools/dev/docker-compose.yml -p mcpojs up -d   # clean OJS 3.5.0.6 + MariaDB
 tools/dev/install.sh                                                    # web installer (admin / admin123)
-tools/dev/ojs.sh php lib/pkp/tools/installPluginVersion.php plugins/generic/lorenzoOjsMcp/version.xml
-tools/dev/ojs.sh php plugins/generic/lorenzoOjsMcp/tools/dev/seed.php   # journals A & B, users, submissions (Password1234!)
+tools/dev/ojs.sh php lib/pkp/tools/installPluginVersion.php plugins/generic/mcpOjs/version.xml
+tools/dev/ojs.sh php plugins/generic/mcpOjs/tools/dev/seed.php   # journals A & B, users, submissions (Password1234!)
 
 # End-to-end editorial workflow & acceptance criteria
-read ID TOKEN <<< "$(tools/dev/ojs.sh php plugins/generic/lorenzoOjsMcp/tools/dev/admin.php credential manager Codex journala,journalb all)"
+read ID TOKEN <<< "$(tools/dev/ojs.sh php plugins/generic/mcpOjs/tools/dev/admin.php credential manager Codex journala,journalb all)"
 python3 tools/dev/workflow_test.py "$TOKEN" 2
 python3 tools/dev/acceptance_test.py
 
 # People, settings, payments, DOIs, and SSE progress
-read ID TOKEN2 <<< "$(tools/dev/ojs.sh php plugins/generic/lorenzoOjsMcp/tools/dev/admin.php credential manager Manager journala all noconfirm)"
+read ID TOKEN2 <<< "$(tools/dev/ojs.sh php plugins/generic/mcpOjs/tools/dev/admin.php credential manager Manager journala all noconfirm)"
 python3 tools/dev/manager_test.py "$TOKEN2" 2
 
 # Login As workflow: author create → review → revision → discussion
-read ID TOKEN3 <<< "$(tools/dev/ojs.sh php plugins/generic/lorenzoOjsMcp/tools/dev/admin.php credential manager Impersonator journala all noconfirm impersonate)"
+read ID TOKEN3 <<< "$(tools/dev/ojs.sh php plugins/generic/mcpOjs/tools/dev/admin.php credential manager Impersonator journala all noconfirm impersonate)"
 python3 tools/dev/impersonation_workflow_test.py "$TOKEN3"
 ```
 
@@ -595,7 +596,7 @@ python3 tools/dev/impersonation_workflow_test.py "$TOKEN3"
   2. PHPUnit test suite.
   3. [`tests/ci/mcp_test.py`](tests/ci/mcp_test.py) over HTTP — authentication (missing/unknown token, `X-MCP-Token`), `initialize`/notifications/`ping`, filtered `tools/list`, read tools, authorization boundaries, preview + `confirm=true` writes, SSE progress, dynamic role revocation/restoration, Login As edge cases (numeric usernames, expiry, disabled targets, batches, roleless targets), revocation, and audit log hygiene. Run locally with:
      ```bash
-     OJS_BASE=http://localhost:8090/index.php OJS_PHP="docker exec -w /var/www/html lorenzoojsmcp-ojs-1 php" python3 tests/ci/mcp_test.py
+     OJS_BASE=http://localhost:8090/index.php OJS_PHP="docker exec -w /var/www/html mcpojs-ojs-1 php" python3 tests/ci/mcp_test.py
      ```
   4. [`tools/dev/impersonation_workflow_test.py`](tools/dev/impersonation_workflow_test.py) against the seeded journals from `tools/dev/seed.php`.
   5. [`tests/ci/tasks_test.py`](tests/ci/tasks_test.py) verifying `get_my_tasks` for manager, editor, reviewer, and author across every submission stage.
@@ -628,7 +629,7 @@ python3 tools/dev/impersonation_workflow_test.py "$TOKEN3"
 
 ## Credits, Contributing & License
 
-- **Upstream & Copyright:** Built on [`OJSBR/lorenzoOjsMcp`](https://github.com/OJSBR/lorenzoOjsMcp) — Copyright (c) 2026 [OJSBR](https://ojsbr.com).
+- **Upstream & Copyright:** Built on the original plugin by [OJSBR](https://github.com/OJSBR/lorenzoOjsMcp) — Copyright (c) 2026 [OJSBR](https://ojsbr.com).
 - **Platform:** Built on the work of the [Public Knowledge Project](https://pkp.sfu.ca), reusing OJS 3.5 repositories, forms, decision types, and authorization policies.
 - **Protocol:** [Model Context Protocol](https://modelcontextprotocol.io) by Anthropic and the MCP community.
 - **Community:** See [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) before opening a pull request.

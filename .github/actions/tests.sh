@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Tests of lorenzoOjsMcp, sourced by pkp/pkp-github-actions (run-plugin-actions.sh) from the OJS folder,
+# Tests of mcpOjs, sourced by pkp/pkp-github-actions (run-plugin-actions.sh) from the OJS folder,
 # after OJS is installed with the PKP test dataset and served at http://localhost.
 #
 #  1. setup.php install: version row, tables, a second journal, plugin enabled in every journal
@@ -11,23 +11,29 @@
 #  5. get_my_tasks along the life of a submission, on the same journals
 
 set -e
-PLUGIN_PATH=plugins/generic/lorenzoOjsMcp
+PLUGIN_PATH=plugins/generic/mcpOjs
 
-echo "::group::lorenzoOjsMcp: PHPUnit"
+# pkp-github-actions names the folder after the repository; OJS needs the name in version.xml.
+REPO_PATH="plugins/generic/${GITHUB_EVENT_HEAD_REPO_NAME:-mcpOjs}"
+if [ "$REPO_PATH" != "$PLUGIN_PATH" ] && [ -f "$REPO_PATH/version.xml" ]; then
+  mv "$REPO_PATH" "$PLUGIN_PATH"
+fi
+
+echo "::group::mcpOjs: PHPUnit"
 php "${PLUGIN_PATH}/tests/ci/setup.php" install
 php lib/pkp/lib/vendor/phpunit/phpunit/phpunit --bootstrap lib/pkp/tests/phpunit-bootstrap.php --no-configuration --testdox "${PLUGIN_PATH}/tests"
 echo "::endgroup::"
 
-echo "::group::lorenzoOjsMcp: MCP over HTTP"
+echo "::group::mcpOjs: MCP over HTTP"
 OJS_BASE="${BASEURL:-http://localhost}/index.php" python3 "${PLUGIN_PATH}/tests/ci/mcp_test.py"
 echo "::endgroup::"
 
-echo "::group::lorenzoOjsMcp: Login As workflow"
+echo "::group::mcpOjs: Login As workflow"
 php "${PLUGIN_PATH}/tools/dev/seed.php"
 read -r _ TOKEN <<< "$(php "${PLUGIN_PATH}/tools/dev/admin.php" credential manager Impersonator journala all noconfirm impersonate | tail -n 1)"
 OJS_BASE="${BASEURL:-http://localhost}/index.php" python3 "${PLUGIN_PATH}/tools/dev/impersonation_workflow_test.py" "$TOKEN"
 echo "::endgroup::"
 
-echo "::group::lorenzoOjsMcp: get_my_tasks"
+echo "::group::mcpOjs: get_my_tasks"
 OJS_BASE="${BASEURL:-http://localhost}/index.php" python3 "${PLUGIN_PATH}/tests/ci/tasks_test.py"
 echo "::endgroup::"
