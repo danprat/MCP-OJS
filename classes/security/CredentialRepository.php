@@ -88,6 +88,22 @@ class CredentialRepository
             ->update(['act_as_user_id' => $userId, 'act_as_expires_at' => $expiresAt]);
     }
 
+    /**
+     * End a Login As session whose target can no longer be used. The target stays on the row, so
+     * the next calls are refused (Credential::lapsedActAsUserId()) instead of running as the owner.
+     *
+     * @return bool Whether this call ended it (false: it was already over or replaced)
+     */
+    public function lapseActAs(int $credentialId, int $userId): bool
+    {
+        $now = date('Y-m-d H:i:s');
+        return DB::table(SchemaMigration::TABLE_CREDENTIALS)
+            ->where('credential_id', $credentialId)
+            ->where('act_as_user_id', $userId)
+            ->where(fn ($q) => $q->whereNull('act_as_expires_at')->orWhere('act_as_expires_at', '>', $now))
+            ->update(['act_as_expires_at' => $now]) > 0;
+    }
+
     public function clearActAs(int $credentialId): void
     {
         DB::table(SchemaMigration::TABLE_CREDENTIALS)

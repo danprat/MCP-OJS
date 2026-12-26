@@ -32,6 +32,7 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use PKP\context\Context;
+use PKP\user\User;
 use Throwable;
 
 class McpServer
@@ -238,22 +239,54 @@ class McpServer
         }
 
         $repository->touch($credential, $this->ip);
-        $ownerSession = new AgentSession($credential, $user, $this->plugin, $this->endpointContext, $user);
+        return $this->openSession($credential, $user);
+    }
+
+    /**
+     * The session of a credential now: its owner, or the account of the active Login As session.
+     * When that session is over, the owner's session is returned but callTool() refuses to work
+     * with it until the agent says which account it wants (see Credential::lapsedActAsUserId()).
+     */
+    protected function openSession(Credential $credential, User $owner): AgentSession
+    {
+        $ownerSession = new AgentSession($credential, $owner, $this->plugin, $this->endpointContext, $owner);
         $actAsId = $credential->activeActAsUserId();
-        if ($actAsId !== null && $actAsId !== $user->getId()) {
-            $target = Repo::user()->get($actAsId, true);
-            if ($target) {
-                try {
-                    $ownerSession->validateImpersonationTarget($target);
-                    return $ownerSession->withActingUser($target);
-                } catch (ToolError) {
-                    $repository->clearActAs($credential->id);
-                }
-            } else {
-                $repository->clearActAs($credential->id);
+        if ($actAsId === null) {
+            return $ownerSession;
+        }
+        $target = Repo::user()->get($actAsId, true);
+        $errorCode = 'not_found';
+        if ($target) {
+            try {
+                $ownerSession->validateImpersonationTarget($target);
+                return $ownerSession->withActingUser($target);
+            } catch (ToolError $e) {
+                $errorCode = $e->errorCode;
             }
         }
-        return $ownerSession;
+
+        $repository = new CredentialRepository();
+        if ($repository->lapseActAs($credential->id, $actAsId)) {
+            $this->audit->log([
+                'event' => AuditLog::EVENT_IMPERSONATION_STOP,
+                'result' => AuditLog::RESULT_SUCCESS,
+                'errorCode' => $errorCode,
+                'credentialId' => $credential->id,
+                'userId' => $credential->userId,
+                'actingUserId' => $actAsId,
+                'contextId' => $this->endpointContext?->getId(),
+                'message' => 'Login As session ended: the target account can no longer be used.',
+                'ip' => $this->ip,
+                'userAgent' => $this->userAgent,
+            ]);
+        }
+        return new AgentSession($repository->get($credential->id), $owner, $this->plugin, $this->endpointContext, $owner);
+    }
+
+    /** logout_as always works while there is a Login As session to end, even if the owner lost the role to start one. */
+    protected function endsLoginAs(string $tool): bool
+    {
+        return $tool === 'logout_as' && $this->session->credential->actAsUserId !== null;
     }
 
     protected function dispatch(mixed $message): ?array
@@ -306,6 +339,9 @@ class McpServer
         if ($this->session->isImpersonating()) {
             $instructions .= ' Currently acting as "' . $this->session->user->getUsername() . '" via Login As (credential owner: "' . $this->session->ownerUser->getUsername() . '").';
         }
+        if ($this->session->credential->lapsedActAsUserId() !== null) {
+            $instructions .= ' The last Login As session is over: call logout_as (back to the credential owner) or login_as before any other tool.';
+        }
         if ($this->session->ownerCanImpersonate()) {
             $instructions .= ' Login As is enabled on this credential: use login_as/logout_as/whoami or pass per-call "actAs" (user ID or username) to act as reviewers, authors, or other editors.';
         }
@@ -344,6 +380,13 @@ class McpServer
         }
         $tools = [];
         foreach (ToolRegistry::all() as $tool) {
+            if ($this->endsLoginAs($tool->name)) {
+                $tools[] = $tool->toMcp($this->session->credential->confirmWrites, $allowImpersonation);
+                continue;
+            }
+            if (!$allowImpersonation && in_array($tool->name, ['login_as', 'logout_as'], true)) {
+                continue;
+            }
             if ($this->session->credential->allowsTool($tool->name) && array_intersect($tool->roles, $roles)
                 && ($tool->plugin === null || $this->pluginOnInAnyJournal($tool->plugin))) {
                 $tools[] = $tool->toMcp($this->session->credential->confirmWrites, $allowImpersonation);
@@ -397,7 +440,7 @@ class McpServer
             if (($notice = self::unsupportedNotice()) !== null) {
                 throw new ToolError('ojs_unsupported', $notice);
             }
-            if (!$credential->allowsTool($tool->name)) {
+            if (!$credential->allowsTool($tool->name) && !$this->endsLoginAs($tool->name)) {
                 throw ToolError::denied('tool_not_allowed', "The tool {$tool->name} is not enabled for this credential.");
             }
             $limit = $this->plugin->getRateLimit();
@@ -407,7 +450,8 @@ class McpServer
 
             if (!$tool->asOwner && array_key_exists('actAs', $args) && $args['actAs'] !== null && $args['actAs'] !== '') {
                 $ownerSession = $activeSession->asOwner();
-                $target = ImpersonationTools::resolveTargetUser($ownerSession, $args['actAs']);
+                $ownerSession->requireImpersonation();
+                $target = ImpersonationTools::resolveTargetUser($args['actAs']);
                 $ownerSession->validateImpersonationTarget($target);
                 $callSession = $ownerSession->withActingUser($target);
                 unset($toolArgs['actAs']);
@@ -416,6 +460,10 @@ class McpServer
                 // Keep activeSession on ToolContext so whoami sees both ownerUser and active acting user.
                 $callSession = $activeSession;
                 unset($toolArgs['actAs']);
+            } elseif ($credential->lapsedActAsUserId() !== null) {
+                // Never fall back to the owner in silence: the agent believes it is someone else.
+                $entry['actingUserId'] = $credential->lapsedActAsUserId();
+                throw ToolError::denied('impersonation_expired', 'Nothing was done: the Login As session of this credential is over (it expired, or the target account can no longer be used). Call logout_as to work as the credential owner, or login_as to act as a user again.');
             }
 
             $ctx = new ToolContext($callSession, $tool, $toolArgs, $this->plugin);
@@ -426,7 +474,8 @@ class McpServer
 
             if ($tool->asOwner) {
                 $ownerSession = $activeSession->asOwner();
-                $hasRole = $ownerSession->ownerIsSiteAdmin() && in_array(\PKP\security\Role::ROLE_ID_SITE_ADMIN, $tool->roles, true);
+                $hasRole = $this->endsLoginAs($tool->name)
+                    || $ownerSession->ownerIsSiteAdmin() && in_array(\PKP\security\Role::ROLE_ID_SITE_ADMIN, $tool->roles, true);
                 if (!$hasRole) {
                     foreach ($ownerSession->contexts() as $ownerContext) {
                         if (array_intersect($ownerSession->ownerRolesIn($ownerContext->getId()), $tool->roles)) {
@@ -467,11 +516,10 @@ class McpServer
 
             if (isset($data['_auditEvent'])) {
                 $entry['event'] = $data['_auditEvent'];
-                unset($data['_auditEvent']);
-            }
-            if (isset($data['_auditActingUserId'])) {
                 $entry['actingUserId'] = $data['_auditActingUserId'];
-                unset($data['_auditActingUserId']);
+                unset($data['_auditEvent'], $data['_auditActingUserId']);
+                // The account changed: the next messages of a JSON-RPC batch run as the new one.
+                $this->session = $this->openSession((new CredentialRepository())->get($credential->id), $activeSession->ownerUser);
             }
 
             $entry['result'] = ($data['preview'] ?? false) ? AuditLog::RESULT_PREVIEW : AuditLog::RESULT_SUCCESS;

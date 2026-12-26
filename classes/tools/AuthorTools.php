@@ -635,24 +635,13 @@ class AuthorTools
             'genreId' => $genreId,
             'sourceSubmissionFileId' => $sourceFileId,
         ], fn ($v) => $v !== null);
+        // OJS updates the revision notifications itself when the file is added.
         $id = FileTools::store($ctx, $submission, (string) $ctx->arg('contentBase64'), $fileName, $params);
 
         /** @var ReviewRoundDAO $reviewRoundDao */
         $reviewRoundDao = DAORegistry::getDAO('ReviewRoundDAO');
         $reviewRoundDao->updateStatus($round);
         Repo::submission()->edit($submission, ['dateLastActivity' => Core::getCurrentDate()]);
-
-        (new NotificationManager())->updateNotification(
-            Application::get()->getRequest(),
-            [
-                Notification::NOTIFICATION_TYPE_EDITOR_DECISION_PENDING_REVISIONS,
-                Notification::NOTIFICATION_TYPE_PENDING_EXTERNAL_REVISIONS,
-                Notification::NOTIFICATION_TYPE_PENDING_INTERNAL_REVISIONS,
-            ],
-            null,
-            Application::ASSOC_TYPE_REVIEW_ROUND,
-            $round->getId()
-        );
 
         $refreshedRound = $reviewRoundDao->getById($round->getId());
         return [

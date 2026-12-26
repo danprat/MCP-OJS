@@ -6,7 +6,8 @@
 #  1. setup.php install: version row, tables, a second journal, plugin enabled in every journal
 #  2. PHPUnit tests of the plugin (tests/*Test.php)
 #  3. MCP over HTTP against the running OJS (tests/ci/mcp_test.py): auth, discovery, reading,
-#     authorization, preview/confirm writes, SSE, role changes, revocation, audit
+#     authorization, preview/confirm writes, SSE, role changes, Login As, revocation, audit
+#  4. The Login As workflow (author, reviewer, editor) on the journals of tools/dev/seed.php
 
 set -e
 PLUGIN_PATH=plugins/generic/lorenzoOjsMcp
@@ -18,4 +19,10 @@ echo "::endgroup::"
 
 echo "::group::lorenzoOjsMcp: MCP over HTTP"
 OJS_BASE="${BASEURL:-http://localhost}/index.php" python3 "${PLUGIN_PATH}/tests/ci/mcp_test.py"
+echo "::endgroup::"
+
+echo "::group::lorenzoOjsMcp: Login As workflow"
+php "${PLUGIN_PATH}/tools/dev/seed.php"
+read -r _ TOKEN <<< "$(php "${PLUGIN_PATH}/tools/dev/admin.php" credential manager Impersonator journala all noconfirm impersonate | tail -n 1)"
+OJS_BASE="${BASEURL:-http://localhost}/index.php" python3 "${PLUGIN_PATH}/tools/dev/impersonation_workflow_test.py" "$TOKEN"
 echo "::endgroup::"
