@@ -24,6 +24,8 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use PKP\db\DAORegistry;
+use PKP\plugins\PluginSettingsDAO;
 
 class SchemaMigration extends Migration
 {
@@ -185,21 +187,25 @@ class SchemaMigration extends Migration
         if ($legacySettings->isEmpty()) {
             return;
         }
-        if ($tookTables) {
-            foreach ($legacySettings as $row) {
-                DB::table('plugin_settings')->insertOrIgnore([
-                    'plugin_name' => self::PLUGIN_NAME,
-                    'context_id' => $row->context_id,
-                    'setting_name' => $row->setting_name,
-                    'setting_value' => $row->setting_value,
-                    'setting_type' => $row->setting_type,
-                ]);
+        // Written through OJS, not straight to the table: OJS caches the settings of a plugin for a
+        // day, and the plugins page has just cached MCP OJS as off and the earlier plugin as on.
+        /** @var PluginSettingsDAO $settingsDao */
+        $settingsDao = DAORegistry::getDAO('PluginSettingsDAO');
+        foreach ($legacySettings as $row) {
+            $contextId = $row->context_id === null ? null : (int) $row->context_id;
+            $exists = DB::table('plugin_settings')
+                ->where('plugin_name', self::PLUGIN_NAME)
+                ->where('context_id', $contextId)
+                ->where('setting_name', $row->setting_name)
+                ->exists();
+            if ($tookTables && !$exists) {
+                $value = $settingsDao->convertFromDB($row->setting_value, $row->setting_type);
+                $settingsDao->updateSetting($contextId, self::PLUGIN_NAME, $row->setting_name, $value, $row->setting_type);
+            }
+            if ($row->setting_name === 'enabled') {
+                $settingsDao->updateSetting($contextId, $pluginName, 'enabled', false, 'bool');
             }
         }
-        DB::table('plugin_settings')
-            ->where('plugin_name', $pluginName)
-            ->where('setting_name', 'enabled')
-            ->update(['setting_value' => '0']);
     }
 
     /**

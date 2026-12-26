@@ -9,7 +9,7 @@
 
 <p>
   <a href="https://pkp.sfu.ca/ojs/"><img src="https://img.shields.io/badge/OJS-3.5.0.6%2B-brightgreen" alt="OJS 3.5.0.6+" /></a>
-  <a href="version.xml"><img src="https://img.shields.io/badge/version-5.4.0.2-blue" alt="Version 5.4.0.2" /></a>
+  <a href="version.xml"><img src="https://img.shields.io/badge/version-5.4.0.3-blue" alt="Version 5.4.0.3" /></a>
   <a href="#tool-reference"><img src="https://img.shields.io/badge/tools-124%20(79%20core%20%2B%2045%20bridges)-blueviolet" alt="124 Tools (79 core + 45 bridges)" /></a>
   <a href="https://modelcontextprotocol.io"><img src="https://img.shields.io/badge/MCP-2025--11--25-purple" alt="MCP 2025-11-25" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-lightgrey" alt="License GPL-3.0" /></a>
@@ -52,7 +52,7 @@ MCP OJS embeds a stateless Streamable HTTP MCP server right inside OJS 3.5 — n
 
 | Application | Branch | Plugin Release | Tested On |
 | :--- | :--- | :--- | :--- |
-| OJS 3.5.x | [`stable-3_5_0`](../../tree/stable-3_5_0) *(default)* | `5.4.0.2` | OJS **3.5.0.6** (`pkp-lib 3_5_0-6`), PHP 8.2 / 8.3, MariaDB 11.4 / MySQL / PostgreSQL |
+| OJS 3.5.x | [`stable-3_5_0`](../../tree/stable-3_5_0) *(default)* | `5.4.0.3` | OJS **3.5.0.6** (`pkp-lib 3_5_0-6`), PHP 8.2 / 8.3, MariaDB 11.4 / MySQL / PostgreSQL |
 
 The first number of the version identifies the OJS line (`5.x` = OJS 3.5). OMP and OPS are not supported.
 
@@ -88,12 +88,13 @@ Choose one installation source:
   ```
 - **Package locally from source:**
   ```bash
-  git archive --format=tar.gz --prefix="mcpOjs/" -o mcpOjs-5.4.0.2.tar.gz HEAD
+  git archive --format=tar.gz --prefix="mcpOjs/" -o mcpOjs-5.4.0.3.tar.gz HEAD
   ```
 
 Then install it into OJS:
 
 - **Via OJS UI:** Go to **Settings › Website › Plugins › Upload a New Plugin** and upload the archive.
+  - **Upgrading MCP OJS** (`5.4.0.0` or later): OJS refuses the upload of a plugin it already has. Open the arrow next to **MCP OJS (AI agents)** in the plugin list, choose **Upgrade**, and upload the archive there. Tokens keep working.
 - **Via CLI:** Extract into `plugins/generic/` so the directory is **`plugins/generic/mcpOjs/version.xml`** (the folder name **must** be `mcpOjs` to match `version.xml`), then register it:
   ```bash
   php lib/pkp/tools/installPluginVersion.php plugins/generic/mcpOjs/version.xml
