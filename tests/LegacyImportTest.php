@@ -22,6 +22,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PKP\db\DAORegistry;
+use PKP\plugins\PluginSettingsDAO;
 use PKP\tests\PKPTestCase;
 
 #[CoversClass(SchemaMigration::class)]
@@ -74,11 +76,12 @@ class LegacyImportTest extends PKPTestCase
                     $this->legacy($plugin)->where('setting_name', 'enabled')->update(['setting_value' => $this->legacyEnabled[$plugin]]);
                 }
             }
-            DB::table('plugin_settings')
-                ->whereIn('plugin_name', [SchemaMigration::PLUGIN_NAME, ...array_keys(SchemaMigration::LEGACY_PLUGINS)])
-                ->where('context_id', $this->contextId)
-                ->whereIn('setting_name', [self::COPIED, self::KEPT])
-                ->delete();
+            // Through OJS, which also drops them from its cache.
+            foreach ([SchemaMigration::PLUGIN_NAME, ...array_keys(SchemaMigration::LEGACY_PLUGINS)] as $plugin) {
+                foreach ([self::COPIED, self::KEPT] as $name) {
+                    $this->settings()->deleteSetting($this->contextId, $plugin, $name);
+                }
+            }
         }
         parent::tearDown();
     }
@@ -108,6 +111,9 @@ class LegacyImportTest extends PKPTestCase
         // A setting already saved under the new name wins.
         $this->insertSetting(SchemaMigration::PLUGIN_NAME, self::KEPT, 'already new');
         $this->assertFalse(SchemaMigration::installed());
+        // The plugins page has read the settings of both, so OJS has them in its cache.
+        $this->assertNull($this->settings()->getSetting($this->contextId, SchemaMigration::PLUGIN_NAME, self::COPIED));
+        $this->assertSame('1', $this->settings()->getSetting($this->contextId, $plugin, 'enabled'));
 
         (new SchemaMigration())->up();
 
@@ -126,6 +132,9 @@ class LegacyImportTest extends PKPTestCase
         $this->assertSame('from the earlier name', $settings[self::COPIED] ?? null);
         $this->assertSame('already new', $settings[self::KEPT] ?? null);
         $this->assertSame('0', $this->legacy($plugin)->where('setting_name', 'enabled')->value('setting_value'));
+        // OJS sees them at once, not when its cache expires.
+        $this->assertSame('from the earlier name', $this->settings()->getSetting($this->contextId, SchemaMigration::PLUGIN_NAME, self::COPIED));
+        $this->assertFalse($this->settings()->getSetting($this->contextId, $plugin, 'enabled'));
     }
 
     public function testNothingHappensWithoutAnEarlierInstallation(): void
@@ -134,6 +143,11 @@ class LegacyImportTest extends PKPTestCase
         (new SchemaMigration())->importLegacy();
         $this->assertTrue(SchemaMigration::installed());
         $this->assertSame($before, DB::table('plugin_settings')->where('plugin_name', SchemaMigration::PLUGIN_NAME)->count());
+    }
+
+    protected function settings(): PluginSettingsDAO
+    {
+        return DAORegistry::getDAO('PluginSettingsDAO');
     }
 
     protected function legacy(string $plugin): \Illuminate\Database\Query\Builder
