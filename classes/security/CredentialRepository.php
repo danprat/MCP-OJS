@@ -56,10 +56,10 @@ class CredentialRepository
      *
      * @return array{0: Credential, 1: string} The credential and its token (the only time it exists).
      */
-    public function create(int $userId, string $name, array $contextIds, array $tools, bool $confirmWrites, ?string $expiresAt, int $createdBy): array
+    public function create(int $userId, string $name, array $contextIds, array $tools, bool $confirmWrites, ?string $expiresAt, int $createdBy, bool $allowImpersonation = false): array
     {
         $token = self::generateToken();
-        $id = DB::transaction(function () use ($userId, $name, $contextIds, $tools, $confirmWrites, $expiresAt, $createdBy, $token) {
+        $id = DB::transaction(function () use ($userId, $name, $contextIds, $tools, $confirmWrites, $expiresAt, $createdBy, $allowImpersonation, $token) {
             $id = (int) DB::table(SchemaMigration::TABLE_CREDENTIALS)->insertGetId([
                 'user_id' => $userId,
                 'name' => mb_substr(trim($name), 0, 255),
@@ -67,6 +67,7 @@ class CredentialRepository
                 'token_hint' => self::hintOf($token),
                 'tools' => json_encode(array_values(array_unique($tools))),
                 'confirm_writes' => $confirmWrites ? 1 : 0,
+                'allow_impersonation' => $allowImpersonation ? 1 : 0,
                 'expires_at' => $expiresAt,
                 'created_at' => Core::getCurrentDate(),
                 'created_by' => $createdBy,
@@ -78,6 +79,20 @@ class CredentialRepository
         });
 
         return [$this->get($id), $token];
+    }
+
+    public function setActAs(int $credentialId, int $userId, ?string $expiresAt): void
+    {
+        DB::table(SchemaMigration::TABLE_CREDENTIALS)
+            ->where('credential_id', $credentialId)
+            ->update(['act_as_user_id' => $userId, 'act_as_expires_at' => $expiresAt]);
+    }
+
+    public function clearActAs(int $credentialId): void
+    {
+        DB::table(SchemaMigration::TABLE_CREDENTIALS)
+            ->where('credential_id', $credentialId)
+            ->update(['act_as_user_id' => null, 'act_as_expires_at' => null]);
     }
 
     public function get(int $id): ?Credential
@@ -147,7 +162,12 @@ class CredentialRepository
         return DB::table(SchemaMigration::TABLE_CREDENTIALS)
             ->where('credential_id', $id)
             ->whereNull('revoked_at')
-            ->update(['revoked_at' => Core::getCurrentDate(), 'revoked_by' => $revokedBy]) > 0;
+            ->update([
+                'revoked_at' => Core::getCurrentDate(),
+                'revoked_by' => $revokedBy,
+                'act_as_user_id' => null,
+                'act_as_expires_at' => null,
+            ]) > 0;
     }
 
     /** Take one journal out of a credential (a manager cutting access to their journal only). */

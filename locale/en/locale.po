@@ -995,3 +995,118 @@ msgstr "{$plugin} not on in this journal"
 
 msgid "plugins.generic.lorenzoOjsMcp.tools.pluginsHelp"
 msgstr "Tools of OJSBR plugins work only in journals where the plugin is installed and on."
+
+msgid "plugins.generic.lorenzoOjsMcp.allowImpersonation"
+msgstr "Allow Login As (impersonation)"
+
+msgid "plugins.generic.lorenzoOjsMcp.allowImpersonation.help"
+msgstr "Allows this manager or site administrator credential to act as other administrable OJS users (such as reviewers, authors, and editors) via login_as/logout_as or per-call actAs. Enforces OJS Validation::canAdminister() and logs both accounts in the audit log."
+
+msgid "plugins.generic.lorenzoOjsMcp.allowImpersonation.badge"
+msgstr "Login As"
+
+msgid "plugins.generic.lorenzoOjsMcp.actingAs"
+msgstr "Acting as {$name}"
+
+msgid "plugins.generic.lorenzoOjsMcp.audit.actingAs"
+msgstr "as {$name}"
+
+msgid "plugins.generic.lorenzoOjsMcp.category.impersonation"
+msgstr "Login As (impersonation)"
+
+msgid "plugins.generic.lorenzoOjsMcp.category.reviewer"
+msgstr "Reviewer workflow"
+
+msgid "plugins.generic.lorenzoOjsMcp.category.author"
+msgstr "Author workflow"
+
+msgid "plugins.generic.lorenzoOjsMcp.tool.whoami"
+msgstr "Current identity"
+
+msgid "plugins.generic.lorenzoOjsMcp.tool.whoami.description"
+msgstr "Show the credential owner, active Login As account, expiry, and effective journals with roles."
+
+msgid "plugins.generic.lorenzoOjsMcp.tool.login_as"
+msgstr "Login as user"
+
+msgid "plugins.generic.lorenzoOjsMcp.tool.login_as.description"
+msgstr "Switch this credential to act as another administrable OJS user (reviewer, author, editor...)."
+
+msgid "plugins.generic.lorenzoOjsMcp.tool.logout_as"
+msgstr "Logout as user"
+
+msgid "plugins.generic.lorenzoOjsMcp.tool.logout_as.description"
+msgstr "End the active Login As session and return to the credential owner account."
+
+msgid "plugins.generic.lorenzoOjsMcp.tool.reviewer_list_assignments"
+msgstr "List my review assignments"
+
+msgid "plugins.generic.lorenzoOjsMcp.tool.reviewer_list_assignments.description"
+msgstr "List review assignments of the active reviewer account with status, deadlines, and round."
+
+msgid "plugins.generic.lorenzoOjsMcp.tool.reviewer_get_assignment"
+msgstr "Read review assignment"
+
+msgid "plugins.generic.lorenzoOjsMcp.tool.reviewer_get_assignment.description"
+msgstr "Read submission details, guidelines, review form, comments, assigned files, and attachments for a review assignment."
+
+msgid "plugins.generic.lorenzoOjsMcp.tool.reviewer_get_file"
+msgstr "Read assigned review file"
+
+msgid "plugins.generic.lorenzoOjsMcp.tool.reviewer_get_file.description"
+msgstr "Extract text or download (base64) an assigned review file or the reviewer's own attachment."
+
+msgid "plugins.generic.lorenzoOjsMcp.tool.reviewer_respond_request"
+msgstr "Accept or decline review"
+
+msgid "plugins.generic.lorenzoOjsMcp.tool.reviewer_respond_request.description"
+msgstr "Accept or decline a pending review request and notify assigned editors."
+
+msgid "plugins.generic.lorenzoOjsMcp.tool.reviewer_upload_attachment"
+msgstr "Upload review attachment"
+
+msgid "plugins.generic.lorenzoOjsMcp.tool.reviewer_upload_attachment.description"
+msgstr "Upload a file attached to a review assignment (optionally visible to the author)."
+
+msgid "plugins.generic.lorenzoOjsMcp.tool.reviewer_submit_review"
+msgstr "Submit review"
+
+msgid "plugins.generic.lorenzoOjsMcp.tool.reviewer_submit_review.description"
+msgstr "Save a draft or submit a completed review with recommendation, comments, and review form answers."
+
+msgid "plugins.generic.lorenzoOjsMcp.tool.author_list_submissions"
+msgstr "List my submissions"
+
+msgid "plugins.generic.lorenzoOjsMcp.tool.author_list_submissions.description"
+msgstr "List submissions owned by the active author account, including whether revisions are requested."
+
+msgid "plugins.generic.lorenzoOjsMcp.tool.author_get_submission"
+msgstr "Read my submission"
+
+msgid "plugins.generic.lorenzoOjsMcp.tool.author_get_submission.description"
+msgstr "Read metadata, versions, accessible files, and author-safe review feedback for one of the author's submissions."
+
+msgid "plugins.generic.lorenzoOjsMcp.tool.author_create_submission"
+msgstr "Create submission"
+
+msgid "plugins.generic.lorenzoOjsMcp.tool.author_create_submission.description"
+msgstr "Create a new submission as the active author (with optional files and contributors) and submit or save as draft."
+
+msgid "plugins.generic.lorenzoOjsMcp.tool.author_upload_revision"
+msgstr "Upload revision"
+
+msgid "plugins.generic.lorenzoOjsMcp.tool.author_upload_revision.description"
+msgstr "Upload a revised manuscript to the current review round and transition its status to Revisions Submitted."
+
+msgid "plugins.generic.lorenzoOjsMcp.tool.author_get_file"
+msgstr "Read my submission file"
+
+msgid "plugins.generic.lorenzoOjsMcp.tool.author_get_file.description"
+msgstr "Extract text or download (base64) an author-accessible file from one of the author's submissions."
+
+msgid "plugins.generic.lorenzoOjsMcp.tool.author_update_metadata"
+msgstr "Edit my submission metadata"
+
+msgid "plugins.generic.lorenzoOjsMcp.tool.author_update_metadata.description"
+msgstr "Edit metadata of an unpublished version when OJS permits the author to edit."
+

@@ -27,21 +27,21 @@ class LorenzoOjsMcpSeed extends \PKP\cliTool\CommandLineTool
         \PKP\core\Registry::set('user', $admin);
 
         $journals = [];
-        foreach (['jornala' => 'Revista A', 'jornalb' => 'Revista B'] as $path => $name) {
+        foreach (['journala' => 'Journal A', 'journalb' => 'Journal B'] as $path => $name) {
             $context = Application::getContextDAO()->getByPath($path);
             if (!$context) {
                 $context = Application::getContextDAO()->newDataObject();
                 $context->setData('urlPath', $path);
-                $context->setData('name', [ 'en' => $name, 'pt_BR' => $name ]);
+                $context->setData('name', ['en' => $name]);
                 $context->setData('acronym', [ 'en' => strtoupper(substr($path, -1)) ]);
-                $context->setData('contactName', 'Contato');
-                $context->setData('contactEmail', 'contato@example.org');
+                $context->setData('contactName', 'Contact');
+                $context->setData('contactEmail', 'contact@example.org');
                 $context->setData('enabled', true);
                 $context->setData('primaryLocale', 'en');
-                $context->setData('supportedLocales', ['en', 'pt_BR']);
-                $context->setData('supportedFormLocales', ['en', 'pt_BR']);
-                $context->setData('supportedSubmissionLocales', ['en', 'pt_BR']);
-                $context->setData('supportedSubmissionMetadataLocales', ['en', 'pt_BR']);
+                $context->setData('supportedLocales', ['en']);
+                $context->setData('supportedFormLocales', ['en']);
+                $context->setData('supportedSubmissionLocales', ['en']);
+                $context->setData('supportedSubmissionMetadataLocales', ['en']);
                 $context = app()->get('context')->add($context, $request);
             }
             $journals[$path] = $context;
@@ -50,11 +50,11 @@ class LorenzoOjsMcpSeed extends \PKP\cliTool\CommandLineTool
 
         $group = fn ($context, int $roleId) => UserGroup::withContextIds([$context->getId()])->withRoleIds([$roleId])->orderBy('user_group_id')->first();
         $people = [
-            'gestor' => ['Gestora', 'Silva', ['jornala' => [Role::ROLE_ID_MANAGER], 'jornalb' => [Role::ROLE_ID_MANAGER]]],
-            'editor' => ['Edson', 'Editor', ['jornala' => [Role::ROLE_ID_SUB_EDITOR]]],
-            'avaliador' => ['Ana', 'Avaliadora', ['jornala' => [Role::ROLE_ID_REVIEWER], 'jornalb' => [Role::ROLE_ID_REVIEWER]]],
-            'autor' => ['Augusto', 'Autor', ['jornala' => [Role::ROLE_ID_AUTHOR], 'jornalb' => [Role::ROLE_ID_AUTHOR]]],
-            'copidesque' => ['Clara', 'Copidesque', ['jornala' => [Role::ROLE_ID_SUB_EDITOR]]],
+            'manager' => ['Maya', 'Manager', ['journala' => [Role::ROLE_ID_MANAGER], 'journalb' => [Role::ROLE_ID_MANAGER]]],
+            'editor' => ['Edson', 'Editor', ['journala' => [Role::ROLE_ID_SUB_EDITOR]]],
+            'reviewer' => ['Ana', 'Reviewer', ['journala' => [Role::ROLE_ID_REVIEWER], 'journalb' => [Role::ROLE_ID_REVIEWER]]],
+            'author' => ['Augusto', 'Author', ['journala' => [Role::ROLE_ID_AUTHOR], 'journalb' => [Role::ROLE_ID_AUTHOR]]],
+            'copyeditor' => ['Clara', 'Copyeditor', ['journala' => [Role::ROLE_ID_SUB_EDITOR]]],
         ];
         $users = [];
         foreach ($people as $username => [$given, $family, $roles]) {
@@ -63,10 +63,10 @@ class LorenzoOjsMcpSeed extends \PKP\cliTool\CommandLineTool
                 $user = Repo::user()->newDataObject();
                 $user->setUsername($username);
                 $user->setEmail("{$username}@example.org");
-                $user->setPassword(\PKP\security\Validation::encryptCredentials($username, 'Senha1234!'));
+                $user->setPassword(\PKP\security\Validation::encryptCredentials($username, 'Password1234!'));
                 $user->setGivenName($given, 'en');
                 $user->setFamilyName($family, 'en');
-                $user->setCountry('BR');
+                $user->setCountry('US');
                 $user->setDateRegistered(Core::getCurrentDate());
                 $user->setMustChangePassword(false);
                 $user->setDisabled(false);
@@ -76,7 +76,7 @@ class LorenzoOjsMcpSeed extends \PKP\cliTool\CommandLineTool
             foreach ($roles as $path => $roleIds) {
                 foreach ($roleIds as $roleId) {
                     $g = $group($journals[$path], $roleId);
-                    if ($username === 'copidesque') {
+                    if ($username === 'copyeditor') {
                         $g = UserGroup::withContextIds([$journals[$path]->getId()])->withRoleIds([Role::ROLE_ID_SUB_EDITOR])->get()->first(fn ($x) => str_contains(strtolower((string) $x->getLocalizedData('name', 'en')), 'copyeditor')) ?? $g;
                     }
                     if (!UserGroup::withUserIds([$user->getId()])->withUserGroupIds([$g->id])->exists()) {
@@ -98,7 +98,7 @@ class LorenzoOjsMcpSeed extends \PKP\cliTool\CommandLineTool
         }
         $plugin->syncSiteEnabled();
 
-        $titles = ['jornala' => ['A1: Inteligência artificial na editoração científica', 'A2: Avaliação por pares aberta no Brasil', 'A3: Métricas alternativas em periódicos', 'A4: Dados abertos de pesquisa', 'A5: Integridade em pesquisa'], 'jornalb' => ['B1: Ciência aberta e periódicos de acesso aberto']];
+        $titles = ['journala' => ['A1: Artificial intelligence in scholarly publishing', 'A2: Open peer review in practice', 'A3: Alternative metrics in journals', 'A4: Open research data', 'A5: Research integrity'], 'journalb' => ['B1: Open science and open access journals']];
         foreach ($titles as $path => $list) {
             $context = $journals[$path];
             $section = Repo::section()->getCollector()->filterByContextIds([$context->getId()])->getMany()->first();
@@ -117,8 +117,8 @@ class LorenzoOjsMcpSeed extends \PKP\cliTool\CommandLineTool
                 ]);
                 $publication = Repo::publication()->newDataObject([
                     'title' => ['en' => $title],
-                    'abstract' => ['en' => '<p>Resumo de teste de ' . htmlspecialchars($title) . '.</p>'],
-                    'keywords' => ['en' => [['name' => 'teste'], ['name' => 'mcp']]],
+                    'abstract' => ['en' => '<p>Test abstract for ' . htmlspecialchars($title) . '.</p>'],
+                    'keywords' => ['en' => [['name' => 'test'], ['name' => 'mcp']]],
                     'sectionId' => $section->getId(),
                     'locale' => 'en',
                     'version' => 1,
@@ -126,23 +126,23 @@ class LorenzoOjsMcpSeed extends \PKP\cliTool\CommandLineTool
                 ]);
                 $id = Repo::submission()->add($submission, $publication, $context);
                 $submission = Repo::submission()->get($id);
-                $author = Repo::author()->newAuthorFromUser($users['autor'], $submission, $context);
+                $author = Repo::author()->newAuthorFromUser($users['author'], $submission, $context);
                 $author->setData('publicationId', $submission->getCurrentPublication()->getId());
                 $author->setUserGroupId($group($context, Role::ROLE_ID_AUTHOR)->id);
                 $authorId = Repo::author()->add($author);
                 Repo::publication()->edit($submission->getCurrentPublication(), ['primaryContactId' => $authorId]);
-                Repo::stageAssignment()->build($id, $group($context, Role::ROLE_ID_AUTHOR)->id, $users['autor']->getId(), false, true);
+                Repo::stageAssignment()->build($id, $group($context, Role::ROLE_ID_AUTHOR)->id, $users['author']->getId(), false, true);
                 if (str_starts_with($title, 'A1')) {
                     Repo::stageAssignment()->build($id, $group($context, Role::ROLE_ID_SUB_EDITOR)->id, $users['editor']->getId(), false, true);
                 }
                 // A manuscript file.
                 $tmp = tempnam(sys_get_temp_dir(), 'seed');
-                file_put_contents($tmp, "Manuscrito de teste\n\n{$title}\n\nTexto do artigo para o MCP ler.\n");
+                file_put_contents($tmp, "Test manuscript\n\n{$title}\n\nArticle text for MCP to read.\n");
                 $fileId = app()->get('file')->add($tmp, Repo::submissionFile()->getSubmissionDir($context->getId(), $id) . '/' . uniqid() . '.txt');
                 $genre = \PKP\db\DAORegistry::getDAO('GenreDAO')->getByKey('SUBMISSION', $context->getId());
                 Repo::submissionFile()->add(Repo::submissionFile()->newDataObject([
                     'fileId' => $fileId, 'submissionId' => $id, 'fileStage' => \PKP\submissionFile\SubmissionFile::SUBMISSION_FILE_SUBMISSION,
-                    'genreId' => $genre->getId(), 'name' => ['en' => 'manuscrito.txt'], 'uploaderUserId' => $users['autor']->getId(),
+                    'genreId' => $genre->getId(), 'name' => ['en' => 'manuscript.txt'], 'uploaderUserId' => $users['author']->getId(),
                 ]));
                 echo "submission {$title} = {$id}\n";
             }

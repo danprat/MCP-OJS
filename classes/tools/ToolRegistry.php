@@ -21,7 +21,7 @@ use PKP\security\Role;
 class ToolRegistry
 {
     /** Categories, in the order of the credential form. */
-    public const CATEGORIES = ['journal', 'submissions', 'workflow', 'review', 'discussions', 'publication', 'files', 'issues', 'dois', 'users', 'settings', 'payments', 'stats', 'plugins', 'ojsbr'];
+    public const CATEGORIES = ['journal', 'impersonation', 'submissions', 'workflow', 'review', 'reviewer', 'author', 'discussions', 'publication', 'files', 'issues', 'dois', 'users', 'settings', 'payments', 'stats', 'plugins', 'ojsbr'];
 
     /** Every editorial role (assistants included). */
     public const EDITORS = [Role::ROLE_ID_SITE_ADMIN, Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR, Role::ROLE_ID_ASSISTANT];
@@ -32,6 +32,18 @@ class ToolRegistry
     /** Journal managers and administrators. */
     public const MANAGERS = [Role::ROLE_ID_SITE_ADMIN, Role::ROLE_ID_MANAGER];
 
+    /** Reviewers (via Login As or acting user). */
+    public const REVIEWERS = [Role::ROLE_ID_REVIEWER];
+
+    /** Authors (via Login As or acting user). */
+    public const AUTHORS = [Role::ROLE_ID_AUTHOR];
+
+    /** Editorial roles and authors (for shared stage tools such as discussions). */
+    public const PARTICIPANTS = [Role::ROLE_ID_SITE_ADMIN, Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR, Role::ROLE_ID_ASSISTANT, Role::ROLE_ID_AUTHOR];
+
+    /** Every role supported for active acting sessions. */
+    public const ALL_ACTIVE = [Role::ROLE_ID_SITE_ADMIN, Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR, Role::ROLE_ID_ASSISTANT, Role::ROLE_ID_AUTHOR, Role::ROLE_ID_REVIEWER];
+
     /** @var array<string, ToolDefinition>|null */
     protected static ?array $tools = null;
 
@@ -41,9 +53,12 @@ class ToolRegistry
         if (self::$tools === null) {
             $tools = array_merge(
                 JournalTools::definitions(),
+                ImpersonationTools::definitions(),
                 SubmissionTools::definitions(),
                 WorkflowTools::definitions(),
                 ReviewTools::definitions(),
+                ReviewerTools::definitions(),
+                AuthorTools::definitions(),
                 DiscussionTools::definitions(),
                 PublicationTools::definitions(),
                 FileTools::definitions(),

@@ -37,11 +37,13 @@ class ToolDefinition
         public bool $needsJournal = true,
         /** Folder of the plugin the tool works with (bridges): the tool exists only where it is on. */
         public ?string $plugin = null,
+        /** True for tools that check permissions against the credential owner (e.g. whoami, login_as, logout_as). */
+        public bool $asOwner = false,
     ) {
     }
 
     /** The tool as tools/list describes it. */
-    public function toMcp(bool $confirmWrites): array
+    public function toMcp(bool $confirmWrites, bool $allowImpersonation = false): array
     {
         $schema = $this->inputSchema;
         $schema['type'] = 'object';
@@ -51,6 +53,12 @@ class ToolDefinition
                 'type' => 'string',
                 'description' => 'Journal URL path (as in list_journals). Optional when the credential has a single journal or the endpoint is the journal\'s own.',
             ]] + $schema['properties'];
+        }
+        if ($allowImpersonation && !$this->asOwner) {
+            $schema['properties']['actAs'] = [
+                'type' => 'string',
+                'description' => 'Optional per-call Login As override: target user ID (e.g. "4") or username to act as for this call only.',
+            ];
         }
         $description = $this->description;
         if ($this->write) {

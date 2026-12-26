@@ -19,6 +19,7 @@
 
 namespace APP\plugins\generic\lorenzoOjsMcp\classes\mcp;
 
+use APP\plugins\generic\lorenzoOjsMcp\classes\migration\SchemaMigration;
 use APP\plugins\generic\lorenzoOjsMcp\LorenzoOjsMcpPlugin;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -87,6 +88,11 @@ class McpController extends PKPBaseController
     public function post(Request $illuminateRequest): JsonResponse|Response|\Symfony\Component\HttpFoundation\StreamedResponse
     {
         $this->dropSession($illuminateRequest);
+        try {
+            SchemaMigration::ensureUpToDate();
+        } catch (\Throwable $e) {
+            error_log('lorenzoOjsMcp: could not update tables: ' . $e->getMessage());
+        }
         $server = new McpServer($this->plugin, $this->getRequest()->getContext());
         return $server->handle($illuminateRequest);
     }

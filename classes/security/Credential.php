@@ -35,6 +35,9 @@ class Credential
         public ?string $lastUsedIp,
         public ?string $revokedAt,
         public ?int $revokedBy,
+        public bool $allowImpersonation = false,
+        public ?int $actAsUserId = null,
+        public ?string $actAsExpiresAt = null,
     ) {
     }
 
@@ -56,7 +59,21 @@ class Credential
             $row->last_used_ip,
             $row->revoked_at,
             $row->revoked_by !== null ? (int) $row->revoked_by : null,
+            (bool) ($row->allow_impersonation ?? false),
+            isset($row->act_as_user_id) ? (int) $row->act_as_user_id : null,
+            $row->act_as_expires_at ?? null,
         );
+    }
+
+    public function activeActAsUserId(): ?int
+    {
+        if (!$this->allowImpersonation || $this->actAsUserId === null) {
+            return null;
+        }
+        if ($this->actAsExpiresAt !== null && strtotime($this->actAsExpiresAt) <= time()) {
+            return null;
+        }
+        return $this->actAsUserId;
     }
 
     public function isRevoked(): bool

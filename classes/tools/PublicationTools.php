@@ -48,7 +48,7 @@ class PublicationTools
     {
         $submissionId = ['type' => 'integer', 'description' => 'Submission ID.'];
         $publicationId = ['type' => 'integer', 'description' => 'Version; default the current one.'];
-        $multilingual = ['type' => 'object', 'additionalProperties' => ['type' => 'string'], 'description' => 'locale => text (HTML where OJS allows it), e.g. {"pt_BR": "...", "en": "..."}.'];
+        $multilingual = ['type' => 'object', 'additionalProperties' => ['type' => 'string'], 'description' => 'locale => text (HTML where OJS allows it), e.g. {"en": "..."}.'];
         $vocab = ['type' => 'object', 'additionalProperties' => ['type' => 'array', 'items' => ['type' => 'string']], 'description' => 'locale => list of terms; replaces the list of that locale.'];
         $fields = [];
         foreach (self::TEXT_FIELDS as $field) {

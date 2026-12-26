@@ -131,10 +131,10 @@ class FileTools
         ];
     }
 
-    public static function fileSummary(SubmissionFile $file): array
+    public static function fileSummary(SubmissionFile $file, bool $anonymizeUploader = false): array
     {
         $info = app()->get('file')->get((int) $file->getData('fileId'));
-        return array_filter([
+        $data = [
             'fileId' => $file->getId(),
             'name' => $file->getLocalizedData('name'),
             'fileStage' => self::fileStageName((int) $file->getData('fileStage')),
@@ -142,10 +142,11 @@ class FileTools
             'mimetype' => $info?->mimetype,
             'size' => $info && app()->get('file')->fs->fileExists($info->path) ? app()->get('file')->fs->fileSize($info->path) : null,
             'reviewRoundId' => (int) $file->getData('assocType') === Application::ASSOC_TYPE_REVIEW_ROUND ? (int) $file->getData('assocId') : null,
-            'uploaderUserId' => $file->getData('uploaderUserId'),
+            'uploaderUserId' => $anonymizeUploader ? null : $file->getData('uploaderUserId'),
             'createdAt' => $file->getData('createdAt'),
             'updatedAt' => $file->getData('updatedAt'),
-        ], fn ($v) => $v !== null);
+        ];
+        return array_filter($data, fn ($v) => $v !== null);
     }
 
     /** File stages the account may read or change in this submission. */
@@ -185,12 +186,17 @@ class FileTools
             throw ToolError::notFound('File');
         }
         self::requireReadable($ctx, $submission, $file);
+        return self::readContent($ctx, $submission, $file, (string) $ctx->arg('format', 'text'));
+    }
+
+    /** Extract text or return base64 file content for an already-authorized SubmissionFile. */
+    public static function readContent(ToolContext $ctx, Submission $submission, SubmissionFile $file, string $format = 'text', bool $anonymizeUploader = false): array
+    {
         $info = app()->get('file')->get((int) $file->getData('fileId'));
         if (!$info || !app()->get('file')->fs->fileExists($info->path)) {
             throw new ToolError('file_missing', 'The file is missing from the files directory.');
         }
-        $summary = self::fileSummary($file);
-        $format = (string) $ctx->arg('format', 'text');
+        $summary = self::fileSummary($file, $anonymizeUploader);
 
         if ($format === 'file') {
             $limit = $ctx->plugin->getMaxFileBytes();
@@ -268,7 +274,7 @@ class FileTools
         return $path;
     }
 
-    protected static function safeFileName(string $name): string
+    public static function safeFileName(string $name): string
     {
         $name = trim(preg_replace('/[\\\\\/\x00-\x1f]+/', '_', $name));
         if ($name === '' || !preg_match('/\.[A-Za-z0-9]{1,10}$/', $name)) {
@@ -278,7 +284,7 @@ class FileTools
     }
 
     /** Store a file and create its submission file. */
-    protected static function store(ToolContext $ctx, Submission $submission, string $base64, string $fileName, array $params): int
+    public static function store(ToolContext $ctx, Submission $submission, string $base64, string $fileName, array $params): int
     {
         $context = $ctx->context();
         $tmp = self::temporaryFile($ctx, $base64);
@@ -302,7 +308,7 @@ class FileTools
         return Repo::submissionFile()->add(Repo::submissionFile()->newDataObject($params));
     }
 
-    protected static function genreId(ToolContext $ctx, ?int $default = null): ?int
+    public static function genreId(ToolContext $ctx, ?int $default = null): ?int
     {
         $genreId = $ctx->intArg('genreId', $default);
         if ($genreId === null) {
@@ -394,7 +400,7 @@ class FileTools
     }
 
     /** The "Article Text" genre (the main document), used for galleys by default. */
-    protected static function articleGenreId(int $contextId): ?int
+    public static function articleGenreId(int $contextId): ?int
     {
         $genreDao = DAORegistry::getDAO('GenreDAO'); /** @var \PKP\submission\GenreDAO $genreDao */
         $genre = $genreDao->getByKey('SUBMISSION', $contextId);

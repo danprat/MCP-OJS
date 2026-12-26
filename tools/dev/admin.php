@@ -2,7 +2,7 @@
 
 /**
  * Test helpers for the dev OJS (not shipped):
- *   php plugins/generic/lorenzoOjsMcp/tools/dev/admin.php credential <username> <name> <journalPaths,> <tools,|all|read> [noconfirm]
+ *   php plugins/generic/lorenzoOjsMcp/tools/dev/admin.php credential <username> <name> <journalPaths,> <tools,|all|read> [noconfirm] [impersonate]
  *   php plugins/generic/lorenzoOjsMcp/tools/dev/admin.php revoke <credentialId>
  *   php plugins/generic/lorenzoOjsMcp/tools/dev/admin.php disable|enable <username>
  *   php plugins/generic/lorenzoOjsMcp/tools/dev/admin.php remove-role|add-role <username> <journalPath> <roleId>
@@ -26,6 +26,9 @@ class LorenzoOjsMcpAdminTool extends \PKP\cliTool\CommandLineTool
         switch ($command) {
             case 'credential':
                 [$username, $name, $paths, $tools] = $args;
+                $flags = array_slice($args, 4);
+                $confirmWrites = !in_array('noconfirm', $flags, true);
+                $allowImpersonation = in_array('impersonate', $flags, true);
                 $user = Repo::user()->getByUsername($username, true);
                 $contextIds = array_map(fn ($p) => Application::getContextDAO()->getByPath($p)->getId(), explode(',', $paths));
                 $names = match ($tools) {
@@ -33,7 +36,7 @@ class LorenzoOjsMcpAdminTool extends \PKP\cliTool\CommandLineTool
                     'read' => ToolRegistry::readOnlyNames(),
                     default => explode(',', $tools),
                 };
-                [$credential, $token] = (new CredentialRepository())->create($user->getId(), $name, $contextIds, $names, ($args[4] ?? '') !== 'noconfirm', null, $user->getId());
+                [$credential, $token] = (new CredentialRepository())->create($user->getId(), $name, $contextIds, $names, $confirmWrites, null, $user->getId(), $allowImpersonation);
                 echo $credential->id . ' ' . $token . "\n";
                 break;
             case 'revoke':

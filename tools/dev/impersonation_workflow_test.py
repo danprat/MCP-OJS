@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""End-to-end Login As workflow with a single manager credential:
+author creates submission -> editor sends to review & assigns reviewer ->
+reviewer accepts, reads file, uploads attachment & submits review ->
+editor confirms review & requests revisions ->
+author (via per-call actAs) sees safe feedback, uploads revision & replies to discussion ->
+editor verifies review round status transitioned to Revisions Submitted.
+
+Usage: impersonation_workflow_test.py <token of manager credential with noconfirm + impersonate>
+"""
+import base64
+import datetime
+import json
+import sys
+sys.path.insert(0, __import__('os').path.dirname(__file__))
+from mcp import tool
+
+T = sys.argv[1]
+J = 'journala'
+fails = 0
+
+
+def step(name, args, expect_error=False):
+    global fails
+    payload = {'journal': J, **args} if name not in ('whoami', 'login_as', 'logout_as', 'list_journals') else args
+    status, res = tool(T, name, payload)
+    if status != 200:
+        print(f'FAIL {name}: HTTP {status} {res}')
+        fails += 1
+        return {}
+    bad = bool(res['isError']) != expect_error
+    fails += bad
+    print(('FAIL ' if bad else 'ok   ') + name + ' ' + json.dumps(res['data'], ensure_ascii=False)[:240])
+    return res['data'] or {}
+
+
+def check(label, cond, detail=''):
+    global fails
+    fails += not cond
+    print(('ok   ' if cond else 'FAIL ') + label + ('' if cond else f' -> {detail}'))
+
+
+today = datetime.date.today()
+day = lambda n: (today + datetime.timedelta(days=n)).isoformat()
+
+# 1. Verify owner identity
+me = step('whoami', {})
+check('1: starts as manager owner', not me.get('impersonating') and me.get('owner', {}).get('username') == 'manager', me)
+journal_info = step('get_journal', {})
+section_id = journal_info['sections'][0]['sectionId']
+
+# 2. Login As author and create submission
+step('login_as', {'username': 'author'})
+who_author = step('whoami', {})
+check('2a: acting as author', who_author.get('impersonating') and who_author.get('actingAs', {}).get('username') == 'author', who_author)
+manuscript_b64 = base64.b64encode(b'Test manuscript body for Login As workflow.').decode()
+created = step('author_create_submission', {
+    'sectionId': section_id,
+    'title': {'en': 'Login As End-to-End Test Article'},
+    'abstract': {'en': '<p>Testing full multi-role workflow over one MCP credential.</p>'},
+    'files': [{'fileName': 'manuscript.txt', 'contentBase64': manuscript_b64}],
+    'submit': True,
+})
+sid = created.get('submissionId')
+check('2b: author created submission', bool(sid), created)
+
+# 3. Logout back to manager, send submission to review and assign reviewer
+step('logout_as', {})
+step('record_decision', {'submissionId': sid, 'decision': 'send_to_review'})
+reviewers = step('search_reviewers', {'search': 'reviewer'})
+reviewer_id = reviewers['items'][0]['userId']
+assigned = step('assign_reviewer', {
+    'submissionId': sid,
+    'reviewerId': reviewer_id,
+    'responseDueDate': day(7),
+    'reviewDueDate': day(21),
+    'reviewMethod': 'double_anonymous',
+})
+raid = assigned.get('reviewAssignmentId')
+check('3: reviewer assigned', bool(raid), assigned)
+
+# 4. Login As reviewer: blind review check, accept, read file, attach, submit review
+step('login_as', {'username': 'reviewer'})
+pending = step('reviewer_list_assignments', {'status': 'pending'})
+check('4a: reviewer sees pending assignment', any(i['reviewAssignmentId'] == raid for i in pending.get('items', [])), pending)
+detail_before = step('reviewer_get_assignment', {'reviewAssignmentId': raid})
+check('4b: double-anonymous hides authors', 'authors' not in detail_before.get('submission', {}), detail_before)
+step('reviewer_respond_request', {'reviewAssignmentId': raid, 'decision': 'accept', 'competingInterests': 'None'})
+detail_after = step('reviewer_get_assignment', {'reviewAssignmentId': raid})
+review_file_id = detail_after['reviewFiles'][0]['fileId']
+step('reviewer_get_file', {'reviewAssignmentId': raid, 'fileId': review_file_id, 'format': 'text'})
+step('reviewer_upload_attachment', {
+    'reviewAssignmentId': raid,
+    'fileName': 'reviewer-notes.txt',
+    'contentBase64': base64.b64encode(b'Annotated review notes').decode(),
+    'viewable': True,
+})
+step('reviewer_submit_review', {
+    'reviewAssignmentId': raid,
+    'recommendation': 'revisions_required',
+    'commentsForAuthor': 'Please clarify the methodology section.',
+    'commentsForEditor': 'CONFIDENTIAL_SECRET_NOTE_FOR_EDITOR',
+})
+
+# 5. Logout back to manager, confirm review and request revisions
+step('logout_as', {})
+step('confirm_review', {'submissionId': sid, 'reviewAssignmentId': raid, 'rating': 5})
+step('record_decision', {'submissionId': sid, 'decision': 'request_revisions'})
+wf_before = step('get_submission_workflow', {'submissionId': sid})
+disc_author = step('create_discussion', {
+    'submissionId': sid,
+    'participantIds': [next(p['userId'] for p in wf_before['participants'] if p['role'] == 'author')],
+    'subject': 'Revision instructions',
+    'message': '<p>Please upload your revised manuscript.</p>',
+})
+
+# 6. Per-call actAs author: verify blind safety, upload revision, reply discussion
+revs_needed = step('author_list_submissions', {'actAs': 'author', 'revisionsRequestedOnly': True})
+check('6a: author sees submission needing revision', any(i['submissionId'] == sid for i in revs_needed.get('items', [])), revs_needed)
+author_view = step('author_get_submission', {'actAs': 'author', 'submissionId': sid})
+author_view_text = json.dumps(author_view, ensure_ascii=False)
+check('6b: author sees viewable comment', 'Please clarify the methodology section.' in author_view_text, author_view)
+check('6c: confidential editor comment NOT leaked', 'CONFIDENTIAL_SECRET_NOTE_FOR_EDITOR' not in author_view_text, author_view)
+check('6d: reviewer anonymized as Reviewer 1', 'Reviewer 1' in author_view_text, author_view)
+rev_upload = step('author_upload_revision', {
+    'actAs': 'author',
+    'submissionId': sid,
+    'fileName': 'manuscript-v2.txt',
+    'contentBase64': base64.b64encode(b'Revised manuscript with clarified methodology.').decode(),
+})
+check('6e: revision upload applied', rev_upload.get('applied') is True, rev_upload)
+step('reply_discussion', {
+    'actAs': 'author',
+    'submissionId': sid,
+    'discussionId': disc_author['discussionId'],
+    'message': '<p>Revised manuscript uploaded.</p>',
+})
+
+# 7. Verify as manager (still owner session, per-call actAs did not mutate state)
+still_me = step('whoami', {})
+check('7a: per-call actAs kept owner session intact', not still_me.get('impersonating'), still_me)
+wf_after = step('get_submission_workflow', {'submissionId': sid})
+check('7b: review round updated after revision', bool(wf_after.get('reviewRounds')), wf_after)
+
+print('FAILURES:', fails)
+sys.exit(1 if fails else 0)

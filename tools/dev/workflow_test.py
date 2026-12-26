@@ -4,7 +4,7 @@ import base64, json, sys, datetime
 sys.path.insert(0, __import__('os').path.dirname(__file__))
 from mcp import tool
 
-T, SID, J = sys.argv[1], int(sys.argv[2]), 'jornala'
+T, SID, J = sys.argv[1], int(sys.argv[2]), 'journala'
 fails = 0
 
 def step(name, args, confirm=True, expect_error=False):
@@ -34,20 +34,20 @@ ra = rev and rev.get("reviewAssignmentId")
 step("list_reviews", {"submissionId": SID}, confirm=False)
 step("update_review_assignment", {"submissionId": SID, "reviewAssignmentId": ra, "reviewDueDate": d(40)})
 step("remind_reviewer", {"submissionId": SID, "reviewAssignmentId": ra})
-disc = step("create_discussion", {"submissionId": SID, "participantIds": [5], "subject": "Dúvida sobre as figuras", "message": "<p>Pode enviar as figuras em alta resolução?</p>"})
+disc = step("create_discussion", {"submissionId": SID, "participantIds": [5], "subject": "Question about the figures", "message": "<p>Could you send the figures in high resolution?</p>"})
 did = disc and disc.get("discussionId")
-step("reply_discussion", {"submissionId": SID, "discussionId": did, "message": "<p>Obrigado!</p>"})
+step("reply_discussion", {"submissionId": SID, "discussionId": did, "message": "<p>Thank you!</p>"})
 step("set_discussion_status", {"submissionId": SID, "discussionId": did, "closed": True})
 step("get_discussion", {"submissionId": SID, "discussionId": did}, confirm=False)
-step("update_publication_metadata", {"submissionId": SID, "title": {"en": "A2: Open peer review in Brazil", "pt_BR": "A2: Avaliação por pares aberta no Brasil"}, "keywords": {"en": ["peer review", "open science"]}})
+step("update_publication_metadata", {"submissionId": SID, "title": {"en": "A2: Open peer review in practice"}, "keywords": {"en": ["peer review", "open science"]}})
 step("confirm_review", {"submissionId": SID, "reviewAssignmentId": ra, "rating": 4, "thankReviewer": True})
 step("record_decision", {"submissionId": SID, "decision": "accept"})
 step("record_decision", {"submissionId": SID, "decision": "send_to_production"})
 issue = step("create_issue", {"volume": 1, "number": "1", "year": today.year})
 iid = issue and issue.get("issueId")
 pdf = base64.b64encode(b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n").decode()
-step("create_galley", {"submissionId": SID, "label": "PDF", "fileName": "artigo.pdf", "contentBase64": pdf})
-step("upload_submission_file", {"submissionId": SID, "fileStage": "production_ready", "fileName": "pronto.txt", "contentBase64": base64.b64encode(b"pronto").decode(), "genreId": 1})
+step("create_galley", {"submissionId": SID, "label": "PDF", "fileName": "article.pdf", "contentBase64": pdf})
+step("upload_submission_file", {"submissionId": SID, "fileStage": "production_ready", "fileName": "ready.txt", "contentBase64": base64.b64encode(b"ready").decode(), "genreId": 1})
 fee = tool(T, "set_publication_fee_status", {"journal": J, "submissionId": SID, "status": "waived", "confirm": True})[1]
 print("ok   set_publication_fee_status " + json.dumps(fee["data"], ensure_ascii=False)[:120])  # waived, or the fee is off
 step("publish_publication", {"submissionId": SID, "issueId": iid})

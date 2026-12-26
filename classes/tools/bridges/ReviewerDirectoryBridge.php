@@ -9,7 +9,7 @@
  * @class ReviewerDirectoryBridge
  *
  * @brief reviewerDirectory: the reviewer pool with workload, history and rates, its summary
- *  indices, and the roster (nominata) of a period or issue, from the plugin's own classes.
+ *  indices, and the reviewer roster of a period or issue, from the plugin's own classes.
  */
 
 namespace APP\plugins\generic\lorenzoOjsMcp\classes\tools\bridges;
@@ -57,7 +57,7 @@ class ReviewerDirectoryBridge extends Bridge
             new ToolDefinition(
                 'reviewer_roster',
                 'Reviewer roster',
-                'reviewerDirectory: the reviewers who completed reviews in a period or for an issue (the roster, "nominata", journals publish to thank them), with how many reviews each.',
+                'reviewerDirectory: the reviewers who completed reviews in a period or for an issue (the reviewer roster journals publish to thank them), with how many reviews each.',
                 'ojsbr',
                 ['properties' => [
                     'dateFrom' => ['type' => 'string', 'description' => 'YYYY-MM-DD; default 1 January of this year.'],

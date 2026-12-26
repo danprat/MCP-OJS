@@ -116,11 +116,19 @@ class ToolContext
     }
 
     /** A submission of the journal the account can open; recorded for the audit entry. */
-    public function submission(string $argName = 'submissionId'): Submission
+    public function submission(string $argName = 'submissionId', array $allowedRoles = AgentSession::EDITORIAL_ROLES): Submission
     {
         $submissionId = $this->requireInt($argName);
         $this->submissionId = $submissionId;
-        return $this->session->requireSubmission($this->context(), $submissionId);
+        return $this->session->requireSubmission($this->context(), $submissionId, $allowedRoles);
+    }
+
+    /** A submission of the journal where the acting user has an Author assignment. */
+    public function authorSubmission(string $argName = 'submissionId'): Submission
+    {
+        $submissionId = $this->requireInt($argName);
+        $this->submissionId = $submissionId;
+        return $this->session->requireAuthorSubmission($this->context(), $submissionId);
     }
 
     /** Write tools apply only on the confirmed call, unless the credential skips the preview. */

@@ -55,7 +55,7 @@ class DiscussionTools
                     'offset' => ['type' => 'integer', 'minimum' => 0, 'description' => 'Without submissionId.'],
                     'count' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'description' => 'Without submissionId; default 30.'],
                 ]],
-                ToolRegistry::EDITORS,
+                ToolRegistry::PARTICIPANTS,
                 self::listDiscussions(...),
             ),
             new ToolDefinition(
@@ -64,7 +64,7 @@ class DiscussionTools
                 'All messages of a discussion, with author, date and attached files.',
                 'discussions',
                 ['properties' => ['submissionId' => $submissionId, 'discussionId' => $discussionId], 'required' => ['submissionId', 'discussionId']],
-                ToolRegistry::EDITORS,
+                ToolRegistry::PARTICIPANTS,
                 self::getDiscussion(...),
             ),
             new ToolDefinition(
@@ -79,7 +79,7 @@ class DiscussionTools
                     'subject' => ['type' => 'string'],
                     'message' => ['type' => 'string', 'description' => 'HTML.'],
                 ], 'required' => ['submissionId', 'participantIds', 'subject', 'message']],
-                ToolRegistry::EDITORS,
+                ToolRegistry::PARTICIPANTS,
                 self::createDiscussion(...),
                 write: true,
             ),
@@ -89,7 +89,7 @@ class DiscussionTools
                 'Add a message to a discussion; the other participants are notified by email. Replying to a closed discussion reopens it.',
                 'discussions',
                 ['properties' => ['submissionId' => $submissionId, 'discussionId' => $discussionId, 'message' => ['type' => 'string', 'description' => 'HTML.']], 'required' => ['submissionId', 'discussionId', 'message']],
-                ToolRegistry::EDITORS,
+                ToolRegistry::PARTICIPANTS,
                 self::replyDiscussion(...),
                 write: true,
             ),
@@ -99,7 +99,7 @@ class DiscussionTools
                 'Close or reopen a discussion.',
                 'discussions',
                 ['properties' => ['submissionId' => $submissionId, 'discussionId' => $discussionId, 'closed' => ['type' => 'boolean']], 'required' => ['submissionId', 'discussionId', 'closed']],
-                ToolRegistry::EDITORS,
+                ToolRegistry::PARTICIPANTS,
                 self::setStatus(...),
                 write: true,
             ),
@@ -110,7 +110,7 @@ class DiscussionTools
     {
         return new QueriesAccessHelper([
             Application::ASSOC_TYPE_SUBMISSION => $submission,
-            Application::ASSOC_TYPE_ACCESSIBLE_WORKFLOW_STAGES => $ctx->session->accessibleStages($ctx->context(), $submission),
+            Application::ASSOC_TYPE_ACCESSIBLE_WORKFLOW_STAGES => $ctx->session->accessibleStages($ctx->context(), $submission, ToolRegistry::PARTICIPANTS),
             Application::ASSOC_TYPE_USER_ROLES => $ctx->session->rolesIn($ctx->context()->getId()),
         ], $ctx->session->user);
     }
@@ -134,7 +134,7 @@ class DiscussionTools
         if ((int) $query->assocType !== Application::ASSOC_TYPE_SUBMISSION || (int) $query->assocId !== $submission->getId()) {
             return false;
         }
-        $stages = $ctx->session->accessibleStages($ctx->context(), $submission);
+        $stages = $ctx->session->accessibleStages($ctx->context(), $submission, ToolRegistry::PARTICIPANTS);
         if (empty($stages[(int) $query->stageId])) {
             return false;
         }
@@ -175,8 +175,8 @@ class DiscussionTools
         }
 
         if ($ctx->intArg('submissionId') !== null) {
-            $submission = $ctx->submission();
-            $stages = $ctx->session->accessibleStages($context, $submission);
+            $submission = $ctx->submission('submissionId', ToolRegistry::PARTICIPANTS);
+            $stages = $ctx->session->accessibleStages($context, $submission, ToolRegistry::PARTICIPANTS);
             $helper = self::accessHelper($ctx, $submission);
             $items = [];
             foreach ($queries->where('assoc_id', $submission->getId())->orderBy('seq')->get() as $query) {
@@ -211,7 +211,7 @@ class DiscussionTools
             }
             $participantIds = self::participantIds($query);
             if (!$seesAll) {
-                $access[$submissionId] ??= [$ctx->session->accessibleStages($context, $submission), self::accessHelper($ctx, $submission)];
+                $access[$submissionId] ??= [$ctx->session->accessibleStages($context, $submission, ToolRegistry::PARTICIPANTS), self::accessHelper($ctx, $submission)];
                 if (!self::visible($access[$submissionId][0], $access[$submissionId][1], $query, $participantIds, $userId)) {
                     continue;
                 }
@@ -264,7 +264,7 @@ class DiscussionTools
 
     public static function getDiscussion(ToolContext $ctx, array $args): array
     {
-        $submission = $ctx->submission();
+        $submission = $ctx->submission('submissionId', ToolRegistry::PARTICIPANTS);
         $query = self::discussion($ctx, $submission);
         $messages = [];
         foreach (Note::withAssoc(Application::ASSOC_TYPE_QUERY, $query->id)->withSort(Note::NOTE_ORDER_DATE_CREATED, \PKP\db\DAO::SORT_DIRECTION_ASC)->get() as $note) {
@@ -293,12 +293,12 @@ class DiscussionTools
     public static function createDiscussion(ToolContext $ctx, array $args): array
     {
         $context = $ctx->context();
-        $submission = $ctx->submission();
+        $submission = $ctx->submission('submissionId', ToolRegistry::PARTICIPANTS);
         $stageId = $ctx->arg('stage') !== null ? Formatter::stageId($ctx->arg('stage')) : (int) $submission->getData('stageId');
         if (!$stageId) {
             throw ToolError::invalid('invalid_argument', 'Unknown stage.');
         }
-        $ctx->session->requireStageRole($context, $submission, $stageId, ToolRegistry::EDITORS, 'Starting a discussion');
+        $ctx->session->requireStageRole($context, $submission, $stageId, ToolRegistry::PARTICIPANTS, 'Starting a discussion');
         if (!self::accessHelper($ctx, $submission)->getCanCreate($stageId)) {
             throw ToolError::denied('discussion_not_allowed', 'The account cannot start discussions on this stage.');
         }
@@ -339,7 +339,7 @@ class DiscussionTools
     public static function replyDiscussion(ToolContext $ctx, array $args): array
     {
         $context = $ctx->context();
-        $submission = $ctx->submission();
+        $submission = $ctx->submission('submissionId', ToolRegistry::PARTICIPANTS);
         $query = self::discussion($ctx, $submission);
         $message = $ctx->requireString('message');
         $user = $ctx->session->user;
@@ -401,7 +401,7 @@ class DiscussionTools
 
     public static function setStatus(ToolContext $ctx, array $args): array
     {
-        $submission = $ctx->submission();
+        $submission = $ctx->submission('submissionId', ToolRegistry::PARTICIPANTS);
         $query = self::discussion($ctx, $submission);
         if (!self::accessHelper($ctx, $submission)->getCanOpenClose($query)) {
             throw ToolError::denied('discussion_not_allowed', 'The account cannot close or reopen this discussion.');

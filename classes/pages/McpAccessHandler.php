@@ -24,6 +24,7 @@ namespace APP\plugins\generic\lorenzoOjsMcp\classes\pages;
 use APP\core\Application;
 use APP\handler\Handler;
 use APP\plugins\generic\lorenzoOjsMcp\classes\mcp\McpController;
+use APP\plugins\generic\lorenzoOjsMcp\classes\migration\SchemaMigration;
 use APP\plugins\generic\lorenzoOjsMcp\classes\security\AgentSession;
 use APP\plugins\generic\lorenzoOjsMcp\classes\security\AuditLog;
 use APP\plugins\generic\lorenzoOjsMcp\classes\security\Credential;
@@ -53,6 +54,11 @@ class McpAccessHandler extends Handler
     public function __construct(protected LorenzoOjsMcpPlugin $plugin)
     {
         parent::__construct();
+        try {
+            SchemaMigration::ensureUpToDate();
+        } catch (\Throwable $e) {
+            error_log('lorenzoOjsMcp: could not update tables: ' . $e->getMessage());
+        }
         $this->credentials = new CredentialRepository();
         $this->audit = new AuditLog();
         $this->addRoleAssignment(
@@ -202,6 +208,7 @@ class McpAccessHandler extends Handler
                 'credential' => $credential,
                 'status' => $credential->getStatus(),
                 'account' => $name($credential->userId),
+                'actingAs' => $credential->activeActAsUserId() ? $name($credential->activeActAsUserId()) : null,
                 'createdBy' => $name($credential->createdBy),
                 'revokedBy' => $name($credential->revokedBy),
                 'journals' => array_map(fn ($id) => $contextNames[$id] ?? "#{$id}", $credential->contextIds),
@@ -239,6 +246,7 @@ class McpAccessHandler extends Handler
                 'entry' => $entry,
                 'journal' => $entry->context_id ? ($contextNames[(int) $entry->context_id] ?? '#' . $entry->context_id) : '',
                 'account' => $name($entry->user_id !== null ? (int) $entry->user_id : null),
+                'actingUser' => isset($entry->acting_user_id) && $entry->acting_user_id !== null ? $name((int) $entry->acting_user_id) : '',
                 'actor' => $name($entry->actor_id !== null ? (int) $entry->actor_id : null),
                 'details' => $details ? json_encode($details, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : '',
             ];
@@ -276,6 +284,7 @@ class McpAccessHandler extends Handler
             'mcpRoles' => Roles::names(AgentSession::userRolesIn($user->getId(), $context->getId())),
             'isSiteAdmin' => $admin,
             'isManager' => $manager,
+            'canAllowImpersonation' => $manager,
             'siteEndpoint' => $dispatcher->url($request, PKPApplication::ROUTE_API, Application::SITE_CONTEXT_PATH, McpController::HANDLER_PATH),
             'journalEndpoint' => $dispatcher->url($request, PKPApplication::ROUTE_API, $context->getPath(), McpController::HANDLER_PATH),
             'settings' => [
@@ -316,6 +325,8 @@ class McpAccessHandler extends Handler
         $tools = ToolRegistry::filterNames((array) $request->getUserVar('tools'));
         $expires = trim((string) $request->getUserVar('expiresAt'));
         $confirmWrites = (bool) $request->getUserVar('confirmWrites');
+        $canAllowImpersonation = $this->isSiteAdmin($user) || $this->isManager($user, $request->getContext()->getId());
+        $allowImpersonation = $canAllowImpersonation && (bool) $request->getUserVar('allowImpersonation');
 
         $errors = [];
         if ($name === '') {
@@ -331,10 +342,10 @@ class McpAccessHandler extends Handler
             $errors[] = __('plugins.generic.lorenzoOjsMcp.error.expires');
         }
         if ($errors) {
-            return $this->index($args, $request, ['tab' => 'create', 'error' => implode(' ', $errors), 'form' => compact('name', 'contextIds', 'tools', 'expires', 'confirmWrites')]);
+            return $this->index($args, $request, ['tab' => 'create', 'error' => implode(' ', $errors), 'form' => compact('name', 'contextIds', 'tools', 'expires', 'confirmWrites', 'allowImpersonation')]);
         }
 
-        [$credential, $token] = $this->credentials->create($user->getId(), $name, $contextIds, $tools, $confirmWrites, $expires !== '' ? $expires . ' 23:59:59' : null, $user->getId());
+        [$credential, $token] = $this->credentials->create($user->getId(), $name, $contextIds, $tools, $confirmWrites, $expires !== '' ? $expires . ' 23:59:59' : null, $user->getId(), $allowImpersonation);
         $this->audit->log([
             'event' => AuditLog::EVENT_CREATE,
             'result' => AuditLog::RESULT_SUCCESS,
@@ -342,7 +353,7 @@ class McpAccessHandler extends Handler
             'userId' => $credential->userId,
             'actorId' => $user->getId(),
             'contextId' => $request->getContext()->getId(),
-            'message' => 'Credential "' . $credential->name . '" created for journals ' . implode(',', $contextIds) . ' with ' . count($tools) . ' tools.',
+            'message' => 'Credential "' . $credential->name . '" created for journals ' . implode(',', $contextIds) . ' with ' . count($tools) . ' tools' . ($allowImpersonation ? ' (Login As enabled).' : '.'),
             'ip' => $request->getRemoteAddr(),
             'userAgent' => $request->getUserAgent(),
         ]);

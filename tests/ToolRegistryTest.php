@@ -35,8 +35,13 @@ class ToolRegistryTest extends PKPTestCase
             $this->assertNotEmpty($tool->roles, $name);
             $this->assertNotEmpty(trim($tool->description), $name);
             $this->assertFalse($tool->destructive && !$tool->write, "{$name} is destructive but not a write tool.");
-            // Authors, reviewers and readers never get a tool: the plugin is for editors.
-            $this->assertEmpty(array_intersect($tool->roles, [Role::ROLE_ID_AUTHOR, Role::ROLE_ID_REVIEWER, Role::ROLE_ID_READER]), $name);
+            // Readers never get any tool.
+            $this->assertNotContains(Role::ROLE_ID_READER, $tool->roles, $name);
+            if (str_starts_with($name, 'reviewer_')) {
+                $this->assertSame(ToolRegistry::REVIEWERS, $tool->roles, $name);
+            } elseif (str_starts_with($name, 'author_')) {
+                $this->assertSame(ToolRegistry::AUTHORS, $tool->roles, $name);
+            }
         }
     }
 
@@ -44,23 +49,29 @@ class ToolRegistryTest extends PKPTestCase
     {
         foreach (ToolRegistry::all() as $tool) {
             foreach ([true, false] as $confirm) {
-                $mcp = json_decode(json_encode($tool->toMcp($confirm)), true);
-                $this->assertSame('object', $mcp['inputSchema']['type'], $tool->name);
-                $this->assertIsArray($mcp['inputSchema']['properties'] ?? [], $tool->name);
-                foreach ($mcp['inputSchema']['required'] ?? [] as $required) {
-                    $this->assertArrayHasKey($required, $mcp['inputSchema']['properties'], "{$tool->name}: required {$required} is not a property.");
+                foreach ([false, true] as $impersonation) {
+                    $mcp = json_decode(json_encode($tool->toMcp($confirm, $impersonation)), true);
+                    $this->assertSame('object', $mcp['inputSchema']['type'], $tool->name);
+                    $this->assertIsArray($mcp['inputSchema']['properties'] ?? [], $tool->name);
+                    foreach ($mcp['inputSchema']['required'] ?? [] as $required) {
+                        $this->assertArrayHasKey($required, $mcp['inputSchema']['properties'], "{$tool->name}: required {$required} is not a property.");
+                    }
+                    $this->assertSame(!$tool->write, $mcp['annotations']['readOnlyHint'], $tool->name);
+                    $this->assertSame($tool->write, array_key_exists('confirm', $mcp['inputSchema']['properties'] ?? []), "{$tool->name}: confirm argument.");
+                    $this->assertSame($tool->needsJournal, array_key_exists('journal', $mcp['inputSchema']['properties'] ?? []), "{$tool->name}: journal argument.");
+                    $this->assertSame($impersonation && !$tool->asOwner, array_key_exists('actAs', $mcp['inputSchema']['properties'] ?? []), "{$tool->name}: actAs argument.");
                 }
-                $this->assertSame(!$tool->write, $mcp['annotations']['readOnlyHint'], $tool->name);
-                $this->assertSame($tool->write, array_key_exists('confirm', $mcp['inputSchema']['properties'] ?? []), "{$tool->name}: confirm argument.");
-                $this->assertSame($tool->needsJournal, array_key_exists('journal', $mcp['inputSchema']['properties'] ?? []), "{$tool->name}: journal argument.");
             }
         }
     }
 
     public function testManagerOnlyToolsAreForManagers(): void
     {
-        foreach (['invite_user', 'assign_user_roles', 'remove_user_roles', 'set_user_status', 'update_user', 'update_journal_settings', 'create_section', 'update_payment_settings', 'deposit_dois', 'assign_dois', 'mark_dois', 'publish_issue'] as $name) {
+        foreach (['login_as', 'logout_as', 'invite_user', 'assign_user_roles', 'remove_user_roles', 'set_user_status', 'update_user', 'update_journal_settings', 'create_section', 'update_payment_settings', 'deposit_dois', 'assign_dois', 'mark_dois', 'publish_issue'] as $name) {
             $this->assertSame(ToolRegistry::MANAGERS, ToolRegistry::get($name)->roles, $name);
+        }
+        foreach (['whoami', 'login_as', 'logout_as'] as $name) {
+            $this->assertTrue(ToolRegistry::get($name)->asOwner, $name);
         }
     }
 
@@ -75,7 +86,10 @@ class ToolRegistryTest extends PKPTestCase
     public function testEditorialCoreIsThere(): void
     {
         foreach (['list_submissions', 'get_submission', 'get_submission_workflow', 'record_decision', 'assign_participant', 'assign_reviewer', 'create_discussion', 'publish_publication', 'publish_issue',
-            'invite_user', 'update_journal_settings', 'set_publication_fee_status', 'deposit_dois', 'list_payments'] as $name) {
+            'invite_user', 'update_journal_settings', 'set_publication_fee_status', 'deposit_dois', 'list_payments',
+            'whoami', 'login_as', 'logout_as',
+            'reviewer_list_assignments', 'reviewer_get_assignment', 'reviewer_get_file', 'reviewer_respond_request', 'reviewer_upload_attachment', 'reviewer_submit_review',
+            'author_list_submissions', 'author_get_submission', 'author_create_submission', 'author_upload_revision', 'author_get_file', 'author_update_metadata'] as $name) {
             $this->assertNotNull(ToolRegistry::get($name), $name);
         }
     }

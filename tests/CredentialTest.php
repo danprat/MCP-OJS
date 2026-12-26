@@ -92,4 +92,21 @@ class CredentialTest extends PKPTestCase
         $this->assertSame([], $this->credential(['tools' => 'not json'])->tools);
         $this->assertSame(['a'], $this->credential(['tools' => json_encode(['a', 3, null])])->tools);
     }
+
+    public function testImpersonationDefaultsAndExpiry(): void
+    {
+        $default = $this->credential();
+        $this->assertFalse($default->allowImpersonation);
+        $this->assertNull($default->activeActAsUserId());
+
+        $disabled = $this->credential(['allow_impersonation' => 0, 'act_as_user_id' => 5, 'act_as_expires_at' => date('Y-m-d H:i:s', time() + 3600)]);
+        $this->assertNull($disabled->activeActAsUserId());
+
+        $expired = $this->credential(['allow_impersonation' => 1, 'act_as_user_id' => 5, 'act_as_expires_at' => date('Y-m-d H:i:s', time() - 60)]);
+        $this->assertNull($expired->activeActAsUserId());
+
+        $active = $this->credential(['allow_impersonation' => 1, 'act_as_user_id' => 5, 'act_as_expires_at' => date('Y-m-d H:i:s', time() + 3600)]);
+        $this->assertTrue($active->allowImpersonation);
+        $this->assertSame(5, $active->activeActAsUserId());
+    }
 }

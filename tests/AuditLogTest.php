@@ -24,7 +24,7 @@ class AuditLogTest extends PKPTestCase
     public function testDetailsKeepIdentifiersAndDropContent(): void
     {
         $details = AuditLog::safeDetails([
-            'journal' => 'jornala',
+            'journal' => 'journala',
             'submissionId' => 12,
             'decision' => 'accept',
             'confirm' => true,
@@ -39,7 +39,7 @@ class AuditLogTest extends PKPTestCase
             'emails' => ['notifyAuthors' => ['body' => 'x']],
             'search' => 'name of a person',
         ]);
-        $this->assertSame(['journal' => 'jornala', 'submissionId' => 12, 'decision' => 'accept', 'confirm' => true], $details);
+        $this->assertSame(['journal' => 'journala', 'submissionId' => 12, 'decision' => 'accept', 'confirm' => true], $details);
     }
 
     public function testTokensAreRedactedFromFreeText(): void
@@ -56,5 +56,24 @@ class AuditLogTest extends PKPTestCase
         $details = AuditLog::safeDetails(['locale' => str_repeat('x', 500), 'fields' => array_merge(range(1, 80), [str_repeat('y', 200)])]);
         $this->assertSame(64, mb_strlen($details['locale']));
         $this->assertCount(50, $details['fields']);
+    }
+
+    public function testImpersonationAndReviewDetailsFiltering(): void
+    {
+        $details = AuditLog::safeDetails([
+            'actAs' => 'reviewer',
+            'targetUserId' => 4,
+            'recommendation' => 'revisions_required',
+            'saveDraft' => false,
+            'commentsForAuthor' => 'Private review feedback',
+            'commentsForEditor' => 'Confidential editor note',
+            'declineReason' => 'Conflict of interest',
+        ]);
+        $this->assertSame([
+            'actAs' => 'reviewer',
+            'targetUserId' => 4,
+            'recommendation' => 'revisions_required',
+            'saveDraft' => false,
+        ], $details);
     }
 }

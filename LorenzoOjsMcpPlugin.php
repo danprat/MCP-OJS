@@ -102,11 +102,15 @@ class LorenzoOjsMcpPlugin extends GenericPlugin
     public function setEnabled($enabled)
     {
         parent::setEnabled($enabled);
-        if ($enabled && !SchemaMigration::installed()) {
+        if ($enabled) {
             try {
-                (new SchemaMigration())->up();
+                if (!SchemaMigration::installed()) {
+                    (new SchemaMigration())->up();
+                } else {
+                    SchemaMigration::ensureUpToDate();
+                }
             } catch (\Throwable $e) {
-                error_log('lorenzoOjsMcp: could not create the tables of the plugin: ' . $e->getMessage());
+                error_log('lorenzoOjsMcp: could not create or update the tables of the plugin: ' . $e->getMessage());
             }
         }
         $this->syncSiteEnabled();

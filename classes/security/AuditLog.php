@@ -33,6 +33,8 @@ class AuditLog
     public const EVENT_CREATE = 'credential.create';
     public const EVENT_REVOKE = 'credential.revoke';
     public const EVENT_JOURNAL_REMOVED = 'credential.journal_removed';
+    public const EVENT_IMPERSONATION_START = 'impersonation.start';
+    public const EVENT_IMPERSONATION_STOP = 'impersonation.stop';
 
     /** Option names whose values may go into the details of an entry (identifiers and options). */
     public const DETAIL_KEYS = [
@@ -41,6 +43,8 @@ class AuditLog
         'fileStage', 'galleyId', 'discussionId', 'contributorId', 'status', 'reviewMethod', 'recommendOnly',
         'canChangeMetadata', 'sendEmail', 'emailTemplate', 'confirm', 'offset', 'count', 'locale',
         'responseDueDate', 'reviewDueDate', 'fields', 'reviewRoundStatus', 'dateFrom', 'dateTo', 'orderBy',
+        'actAs', 'targetUserId', 'durationMinutes', 'recommendation', 'saveDraft', 'sourceSubmissionFileId',
+        'viewable', 'submit', 'sectionId',
     ];
 
     /**
@@ -54,6 +58,7 @@ class AuditLog
                 'created_at' => Core::getCurrentDate(),
                 'credential_id' => $entry['credentialId'] ?? null,
                 'user_id' => $entry['userId'] ?? null,
+                'acting_user_id' => $entry['actingUserId'] ?? null,
                 'actor_id' => $entry['actorId'] ?? null,
                 'context_id' => $entry['contextId'] ?? null,
                 'event' => $entry['event'] ?? self::EVENT_TOOL,

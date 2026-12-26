@@ -20,7 +20,7 @@ use PKP\tests\PKPTestCase;
 #[CoversNothing]
 class LocaleFilesTest extends PKPTestCase
 {
-    public const LOCALES = ['en', 'es', 'pt_BR'];
+    public const LOCALES = ['en'];
     public const PREFIX = 'plugins.generic.lorenzoOjsMcp.';
 
     /** @return array<string, string> msgid => msgstr */

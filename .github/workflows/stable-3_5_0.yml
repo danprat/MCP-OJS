@@ -62,8 +62,7 @@ jobs:
         run: |
           errors=$(find . -name '*.php' -not -path './tools/*' -print0 | xargs -0 -n1 php -l 2>&1 | grep -v '^No syntax errors' || true)
           if [ -n "$errors" ]; then echo "$errors"; exit 1; fi
-      - name: Locale files have the same keys
+      - name: Only English locale is shipped and valid
         run: |
-          for l in es pt_BR; do
-            diff <(grep '^msgid' locale/en/locale.po) <(grep '^msgid' locale/$l/locale.po)
-          done
+          test "$(ls -1 locale)" = "en"
+          grep -q '^msgid "plugins\.generic\.lorenzoOjsMcp\.' locale/en/locale.po

@@ -8,7 +8,7 @@ from mcp import tool
 
 T = sys.argv[1]
 PUB = int(sys.argv[2]) if len(sys.argv) > 2 else 2  # a published submission of journal A
-J = 'jornala'
+J = 'journala'
 HERE = os.path.dirname(os.path.abspath(__file__))
 fails = 0
 
@@ -30,23 +30,23 @@ step('get_user', {'userId': 3})
 step('assign_user_roles', {'userId': 5, 'userGroupIds': [reviewer]})
 step('assign_user_roles', {'userId': 5, 'userGroupIds': [reviewer]}, expect_error='nothing_to_change')
 step('remove_user_roles', {'userId': 5, 'userGroupIds': [reviewer]})
-step('update_user', {'userId': 4, 'affiliation': {'en': 'UFRGS'}, 'interests': ['open science']})
+step('update_user', {'userId': 4, 'affiliation': {'en': 'Example University'}, 'interests': ['open science']})
 step('set_user_status', {'userId': 6, 'disabled': True, 'reason': 'test'})
 step('set_user_status', {'userId': 6, 'disabled': False})
 step('set_user_status', {'userId': 2, 'disabled': True}, expect_error='own_account')
 step('invite_user', {'email': 'new.reviewer@example.org', 'userGroupIds': [reviewer], 'givenName': {'en': 'New'}, 'familyName': {'en': 'Reviewer'}})
-step('invite_user', {'email': 'autor@example.org', 'userGroupIds': [reviewer]}, expect_error='email_exists')
+step('invite_user', {'email': 'author@example.org', 'userGroupIds': [reviewer]}, expect_error='email_exists')
 # Settings
 step('get_journal_settings', {'keys': ['name', 'contactEmail']})
-step('update_journal_settings', {'numWeeksPerReview': 5, 'authorGuidelines': {'pt_BR': '<p>Diretrizes</p>'}, 'doiPrefix': '10.99999'})
+step('update_journal_settings', {'numWeeksPerReview': 5, 'authorGuidelines': {'en': '<p>Author guidelines</p>'}, 'doiPrefix': '10.99999'})
 step('update_journal_settings', {'bogus': 1}, expect_error='unknown_setting')
 sec = step('create_section', {'title': {'en': 'Reviews'}, 'abbrev': {'en': 'REV'}})
 step('update_section', {'sectionId': sec.get('sectionId'), 'isInactive': True, 'wordCount': 250})
 # Payments
-subprocess.run([os.path.join(HERE, 'ojs.sh'), 'php', '-r', 'require "tools/bootstrap.php"; \\PKP\\plugins\\PluginRegistry::loadPlugin("paymethod","manual")->updateSetting(1,"manualInstructions","PIX");'], capture_output=True)
+subprocess.run([os.path.join(HERE, 'ojs.sh'), 'php', '-r', 'require "tools/bootstrap.php"; \\PKP\\plugins\\PluginRegistry::loadPlugin("paymethod","manual")->updateSetting(1,"manualInstructions","Bank transfer");'], capture_output=True)
 step('update_payment_settings', {'paymentsEnabled': False})
 step('set_publication_fee_status', {'submissionId': 1, 'status': 'paid'}, expect_error='publication_fee_off')
-step('update_payment_settings', {'paymentsEnabled': True, 'currency': 'BRL', 'publicationFee': 150, 'paymentPluginName': 'ManualPayment'})
+step('update_payment_settings', {'paymentsEnabled': True, 'currency': 'USD', 'publicationFee': 150, 'paymentPluginName': 'ManualPayment'})
 step('get_payment_settings', {})
 tool(T, 'set_publication_fee_status', {'journal': J, 'submissionId': 1, 'status': 'unpaid'})  # start from unpaid, whatever a previous run left
 step('set_publication_fee_status', {'submissionId': 1, 'status': 'waived'})

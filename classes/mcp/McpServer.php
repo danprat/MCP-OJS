@@ -18,10 +18,12 @@ namespace APP\plugins\generic\lorenzoOjsMcp\classes\mcp;
 
 use APP\core\Application;
 use APP\facades\Repo;
+use APP\plugins\generic\lorenzoOjsMcp\classes\migration\SchemaMigration;
 use APP\plugins\generic\lorenzoOjsMcp\classes\security\AgentSession;
 use APP\plugins\generic\lorenzoOjsMcp\classes\security\AuditLog;
 use APP\plugins\generic\lorenzoOjsMcp\classes\security\Credential;
 use APP\plugins\generic\lorenzoOjsMcp\classes\security\CredentialRepository;
+use APP\plugins\generic\lorenzoOjsMcp\classes\tools\ImpersonationTools;
 use APP\plugins\generic\lorenzoOjsMcp\classes\tools\ToolRegistry;
 use APP\plugins\generic\lorenzoOjsMcp\LorenzoOjsMcpPlugin;
 use Illuminate\Http\JsonResponse;
@@ -192,6 +194,11 @@ class McpServer
 
     protected function authenticate(Request $request): AgentSession|JsonResponse
     {
+        try {
+            SchemaMigration::ensureUpToDate();
+        } catch (Throwable $e) {
+            error_log('lorenzoOjsMcp: schema update check failed: ' . $e->getMessage());
+        }
         $token = self::tokenOf($request);
         $repository = new CredentialRepository();
         $credential = $token !== null ? $repository->findByToken($token) : null;
@@ -231,7 +238,22 @@ class McpServer
         }
 
         $repository->touch($credential, $this->ip);
-        return new AgentSession($credential, $user, $this->plugin, $this->endpointContext);
+        $ownerSession = new AgentSession($credential, $user, $this->plugin, $this->endpointContext, $user);
+        $actAsId = $credential->activeActAsUserId();
+        if ($actAsId !== null && $actAsId !== $user->getId()) {
+            $target = Repo::user()->get($actAsId, true);
+            if ($target) {
+                try {
+                    $ownerSession->validateImpersonationTarget($target);
+                    return $ownerSession->withActingUser($target);
+                } catch (ToolError) {
+                    $repository->clearActAs($credential->id);
+                }
+            } else {
+                $repository->clearActAs($credential->id);
+            }
+        }
+        return $ownerSession;
     }
 
     protected function dispatch(mixed $message): ?array
@@ -281,6 +303,12 @@ class McpServer
         $instructions = 'Editorial tools of Open Journal Systems, acting as the OJS account "' . $this->session->user->getUsername()
             . '" and limited to what that account may do. Journals: ' . ($journals ? implode('; ', $journals) : 'none available now') . '. '
             . 'Pass "journal" (URL path) when there is more than one. Start with list_journals or list_submissions.';
+        if ($this->session->isImpersonating()) {
+            $instructions .= ' Currently acting as "' . $this->session->user->getUsername() . '" via Login As (credential owner: "' . $this->session->ownerUser->getUsername() . '").';
+        }
+        if ($this->session->ownerCanImpersonate()) {
+            $instructions .= ' Login As is enabled on this credential: use login_as/logout_as/whoami or pass per-call "actAs" (user ID or username) to act as reviewers, authors, or other editors.';
+        }
         if (($notice = self::unsupportedNotice()) !== null) {
             $instructions = $notice . ' ' . $instructions;
         }
@@ -305,15 +333,20 @@ class McpServer
      */
     protected function listTools(): array
     {
+        $allowImpersonation = $this->session->ownerCanImpersonate();
         $roles = [];
-        foreach ($this->session->contexts() as $context) {
-            $roles = array_merge($roles, $this->session->rolesIn($context->getId()));
+        if ($allowImpersonation) {
+            $roles = AgentSession::ACTIVE_ROLES;
+        } else {
+            foreach ($this->session->contexts() as $context) {
+                $roles = array_merge($roles, $this->session->rolesIn($context->getId()));
+            }
         }
         $tools = [];
         foreach (ToolRegistry::all() as $tool) {
             if ($this->session->credential->allowsTool($tool->name) && array_intersect($tool->roles, $roles)
                 && ($tool->plugin === null || $this->pluginOnInAnyJournal($tool->plugin))) {
-                $tools[] = $tool->toMcp($this->session->credential->confirmWrites);
+                $tools[] = $tool->toMcp($this->session->credential->confirmWrites, $allowImpersonation);
             }
         }
         return $tools;
@@ -340,17 +373,17 @@ class McpServer
         $started = microtime(true);
         $credential = $this->session->credential;
         $tool = ToolRegistry::get($name);
-        $ctx = $tool ? new ToolContext($this->session, $tool, $args, $this->plugin) : null;
-        if ($ctx && $this->emit && $this->progressToken !== null) {
-            $ctx->progressSink = $this->sendProgress(...);
-            $ctx->progress(0, null, "Running {$tool->name}");
-        }
+        $activeSession = $this->session;
+        $callSession = $activeSession;
+        $toolArgs = $args;
+        $ctx = null;
 
         $entry = [
             'event' => AuditLog::EVENT_TOOL,
             'tool' => $name,
             'credentialId' => $credential->id,
             'userId' => $credential->userId,
+            'actingUserId' => $activeSession->isImpersonating() ? $activeSession->user->getId() : null,
             'contextId' => $this->endpointContext?->getId(),
             'details' => $args,
             'ip' => $this->ip,
@@ -371,12 +404,57 @@ class McpServer
             if ($limit > 0 && $this->audit->countRecentCalls($credential->id, 60) >= $limit) {
                 throw new ToolError('rate_limited', "Rate limit of {$limit} tool calls per minute reached for this credential. Try again shortly.", AuditLog::RESULT_LIMITED);
             }
-            if ($tool->needsJournal) {
+
+            if (!$tool->asOwner && array_key_exists('actAs', $args) && $args['actAs'] !== null && $args['actAs'] !== '') {
+                $ownerSession = $activeSession->asOwner();
+                $target = ImpersonationTools::resolveTargetUser($ownerSession, $args['actAs']);
+                $ownerSession->validateImpersonationTarget($target);
+                $callSession = $ownerSession->withActingUser($target);
+                unset($toolArgs['actAs']);
+                $entry['actingUserId'] = $callSession->isImpersonating() ? $callSession->user->getId() : null;
+            } elseif ($tool->asOwner) {
+                // Keep activeSession on ToolContext so whoami sees both ownerUser and active acting user.
+                $callSession = $activeSession;
+                unset($toolArgs['actAs']);
+            }
+
+            $ctx = new ToolContext($callSession, $tool, $toolArgs, $this->plugin);
+            if ($this->emit && $this->progressToken !== null) {
+                $ctx->progressSink = $this->sendProgress(...);
+                $ctx->progress(0, null, "Running {$tool->name}");
+            }
+
+            if ($tool->asOwner) {
+                $ownerSession = $activeSession->asOwner();
+                $hasRole = $ownerSession->ownerIsSiteAdmin() && in_array(\PKP\security\Role::ROLE_ID_SITE_ADMIN, $tool->roles, true);
+                if (!$hasRole) {
+                    foreach ($ownerSession->contexts() as $ownerContext) {
+                        if (array_intersect($ownerSession->ownerRolesIn($ownerContext->getId()), $tool->roles)) {
+                            $hasRole = true;
+                            break;
+                        }
+                    }
+                }
+                if (!$hasRole) {
+                    throw ToolError::denied('role_required', "The tool {$tool->name} needs a role the credential owner does not have.");
+                }
+            } elseif ($tool->needsJournal) {
                 $context = $ctx->context();
                 $entry['contextId'] = $context->getId();
-                $this->session->requireRoles($context, $tool->roles, "The tool {$tool->name}");
+                $callSession->requireRoles($context, $tool->roles, "The tool {$tool->name}");
                 if ($tool->plugin !== null && !\APP\plugins\generic\lorenzoOjsMcp\classes\tools\bridges\BridgeRegistry::pluginEnabled($tool->plugin, $context->getId())) {
                     throw ToolError::invalid('plugin_not_enabled', "The tool {$tool->name} needs the plugin {$tool->plugin}, which is not installed or not on in this journal.");
+                }
+            } else {
+                $hasRole = false;
+                foreach ($callSession->contexts() as $c) {
+                    if ($callSession->hasAnyRole($c->getId(), $tool->roles)) {
+                        $hasRole = true;
+                        break;
+                    }
+                }
+                if (!$hasRole && $callSession->contexts()) {
+                    throw ToolError::denied('role_required', "The tool {$tool->name} needs a role the account does not have.");
                 }
             }
 
@@ -386,6 +464,15 @@ class McpServer
                 }
                 return DB::transaction(fn () => ($tool->handler)($ctx, $ctx->args));
             });
+
+            if (isset($data['_auditEvent'])) {
+                $entry['event'] = $data['_auditEvent'];
+                unset($data['_auditEvent']);
+            }
+            if (isset($data['_auditActingUserId'])) {
+                $entry['actingUserId'] = $data['_auditActingUserId'];
+                unset($data['_auditActingUserId']);
+            }
 
             $entry['result'] = ($data['preview'] ?? false) ? AuditLog::RESULT_PREVIEW : AuditLog::RESULT_SUCCESS;
             $result = $this->toolResult($data, false);

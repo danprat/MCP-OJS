@@ -36,7 +36,7 @@ class JournalTools
                 'Journals this credential can use now, with the roles of the bound OJS account in each. Use the "path" as the "journal" argument of the other tools.',
                 'journal',
                 ['properties' => []],
-                ToolRegistry::EDITORS,
+                ToolRegistry::ALL_ACTIVE,
                 self::listJournals(...),
                 needsJournal: false,
             ),
@@ -69,7 +69,14 @@ class JournalTools
         }
         return [
             'account' => ['userId' => $ctx->session->user->getId(), 'username' => $ctx->session->user->getUsername(), 'fullName' => $ctx->session->user->getFullName()],
-            'credential' => ['credentialId' => $ctx->session->credential->id, 'name' => $ctx->session->credential->name, 'confirmWrites' => $ctx->session->credential->confirmWrites],
+            'impersonating' => $ctx->session->isImpersonating(),
+            'credentialOwner' => ['userId' => $ctx->session->ownerUser->getId(), 'username' => $ctx->session->ownerUser->getUsername(), 'fullName' => $ctx->session->ownerUser->getFullName()],
+            'credential' => [
+                'credentialId' => $ctx->session->credential->id,
+                'name' => $ctx->session->credential->name,
+                'confirmWrites' => $ctx->session->credential->confirmWrites,
+                'allowImpersonation' => $ctx->session->ownerCanImpersonate(),
+            ],
             'journals' => $journals,
         ];
     }

@@ -67,8 +67,9 @@
 						<tr class="lorenzoOjsMcp__row--{$row.status}">
 							<td><strong>{$c->name|escape}</strong> <span class="lorenzoOjsMcp__muted">#{$c->id}</span></td>
 							<td><span class="lorenzoOjsMcp__badge lorenzoOjsMcp__badge--{$row.status}">{translate key="plugins.generic.lorenzoOjsMcp.status.`$row.status`"}</span>
+								{if $c->allowImpersonation}<br><span class="lorenzoOjsMcp__badge lorenzoOjsMcp__badge--write">{translate key="plugins.generic.lorenzoOjsMcp.allowImpersonation.badge"}</span>{/if}
 								{if $c->confirmWrites}<br><span class="lorenzoOjsMcp__muted">{translate key="plugins.generic.lorenzoOjsMcp.confirmWrites.short"}</span>{/if}</td>
-							<td>{$row.account|escape}</td>
+							<td>{$row.account|escape}{if $row.actingAs}<br><span class="lorenzoOjsMcp__small">{translate key="plugins.generic.lorenzoOjsMcp.actingAs" name=$row.actingAs|escape}</span>{/if}</td>
 							<td>{', '|implode:$row.journals|escape}</td>
 							<td>{translate key="plugins.generic.lorenzoOjsMcp.toolCount" tools=$row.toolCount writes=$row.writeCount}
 								<details><summary>{translate key="plugins.generic.lorenzoOjsMcp.show"}</summary><span class="lorenzoOjsMcp__mono">{', '|implode:$c->tools|escape}</span></details></td>
@@ -152,6 +153,11 @@
 					{/foreach}
 				</fieldset>
 
+				{if $canAllowImpersonation}
+					<label class="lorenzoOjsMcp__check"><input type="checkbox" name="allowImpersonation" value="1" {if $form && $form.allowImpersonation}checked{/if}> {translate key="plugins.generic.lorenzoOjsMcp.allowImpersonation"}</label>
+					<p class="lorenzoOjsMcp__muted">{translate key="plugins.generic.lorenzoOjsMcp.allowImpersonation.help"}</p>
+				{/if}
+
 				<label class="lorenzoOjsMcp__check"><input type="checkbox" name="confirmWrites" value="1" {if !$form || $form.confirmWrites}checked{/if}> {translate key="plugins.generic.lorenzoOjsMcp.confirmWrites"}</label>
 				<p class="lorenzoOjsMcp__muted">{translate key="plugins.generic.lorenzoOjsMcp.confirmWrites.help"}</p>
 
@@ -202,7 +208,7 @@
 					<tr>
 						<td class="lorenzoOjsMcp__small">{$e->created_at|escape}<br>{if $e->duration_ms !== null}{$e->duration_ms} ms{/if}</td>
 						<td>{if $e->credential_id}#{$e->credential_id}{else}—{/if}</td>
-						<td>{$a.account|escape}{if $a.actor}<br><span class="lorenzoOjsMcp__small">{translate key="plugins.generic.lorenzoOjsMcp.audit.by" name=$a.actor|escape}</span>{/if}</td>
+						<td>{$a.account|escape}{if $a.actingUser}<br><span class="lorenzoOjsMcp__small">{translate key="plugins.generic.lorenzoOjsMcp.audit.actingAs" name=$a.actingUser|escape}</span>{/if}{if $a.actor}<br><span class="lorenzoOjsMcp__small">{translate key="plugins.generic.lorenzoOjsMcp.audit.by" name=$a.actor|escape}</span>{/if}</td>
 						<td>{$a.journal|escape}</td>
 						<td class="lorenzoOjsMcp__mono">{if $e->tool}{$e->tool|escape}{else}{$e->event|escape}{/if}</td>
 						<td>{if $e->submission_id}{$e->submission_id}{/if}</td>
