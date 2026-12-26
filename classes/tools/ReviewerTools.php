@@ -18,6 +18,7 @@ namespace APP\plugins\generic\lorenzoOjsMcp\classes\tools;
 
 use APP\core\Application;
 use APP\facades\Repo;
+use APP\notification\NotificationManager;
 use APP\plugins\generic\lorenzoOjsMcp\classes\mcp\ToolContext;
 use APP\plugins\generic\lorenzoOjsMcp\classes\mcp\ToolDefinition;
 use APP\plugins\generic\lorenzoOjsMcp\classes\mcp\ToolError;
@@ -28,10 +29,11 @@ use PKP\core\PKPApplication;
 use PKP\db\DAORegistry;
 use PKP\log\event\PKPSubmissionEventLogEntry;
 use PKP\log\SubmissionEmailLogEventType;
-use PKP\mail\mailables\ReviewComplete;
+use PKP\mail\mailables\ReviewCompleteNotifyEditors;
 use PKP\mail\mailables\ReviewConfirm;
 use PKP\mail\mailables\ReviewDecline;
 use PKP\notification\Notification;
+use PKP\notification\NotificationSubscriptionSettingsDAO;
 use PKP\security\Role;
 use PKP\stageAssignment\StageAssignment;
 use PKP\submission\reviewAssignment\ReviewAssignment;
@@ -41,6 +43,7 @@ use PKP\submission\reviewRound\ReviewRoundDAO;
 use PKP\submission\SubmissionComment;
 use PKP\submission\SubmissionCommentDAO;
 use PKP\submissionFile\SubmissionFile;
+use PKP\user\User;
 
 class ReviewerTools
 {
@@ -450,7 +453,6 @@ class ReviewerTools
             $emailSent = self::notifyEditors(
                 $decision === 'accept' ? ReviewConfirm::class : ReviewDecline::class,
                 $decision === 'accept' ? SubmissionEmailLogEventType::REVIEW_CONFIRM : SubmissionEmailLogEventType::REVIEW_DECLINE,
-                $context,
                 $submission,
                 Repo::reviewAssignment()->get($assignment->getId()),
                 $ctx,
@@ -637,14 +639,7 @@ class ReviewerTools
             ]));
 
             if ($sendEmail) {
-                $emailSent = self::notifyEditors(
-                    ReviewComplete::class,
-                    SubmissionEmailLogEventType::REVIEW_COMPLETE,
-                    $context,
-                    $submission,
-                    Repo::reviewAssignment()->get($assignment->getId()),
-                    $ctx
-                );
+                $emailSent = self::notifyReviewComplete($submission, Repo::reviewAssignment()->get($assignment->getId()), $ctx);
             }
         }
 
@@ -683,12 +678,9 @@ class ReviewerTools
         $commentDao->insertObject($comment);
     }
 
-    /** Notify assigned stage editors (safe best-effort when templates differ across minor versions). */
-    protected static function notifyEditors(string $mailableClass, SubmissionEmailLogEventType $eventType, $context, Submission $submission, ReviewAssignment $assignment, ToolContext $ctx, ?string $customBody = null): bool
+    /** @return User[] The managers and section editors assigned to the submission. */
+    protected static function assignedEditors(Submission $submission): array
     {
-        if (!class_exists($mailableClass)) {
-            return false;
-        }
         $editorIds = StageAssignment::with(['userGroup'])
             ->withSubmissionIds([$submission->getId()])
             ->get()
@@ -696,29 +688,72 @@ class ReviewerTools
             ->pluck('userId')
             ->unique()
             ->all();
-        $recipients = array_values(array_filter(array_map(fn ($id) => Repo::user()->get((int) $id), $editorIds)));
+        return array_values(array_filter(array_map(fn ($id) => Repo::user()->get((int) $id), $editorIds)));
+    }
+
+    /** Email the reviewer's answer to the assigned editors, as ReviewerAction::getResponseEmail(). */
+    protected static function notifyEditors(string $mailableClass, SubmissionEmailLogEventType $eventType, Submission $submission, ReviewAssignment $assignment, ToolContext $ctx, ?string $customBody = null): bool
+    {
+        $recipients = self::assignedEditors($submission);
         if (!$recipients) {
             return false;
         }
         try {
-            $mailable = new $mailableClass($context, $submission, $assignment);
-            $templateKey = $mailableClass::getEmailTemplateKey();
-            $template = Repo::emailTemplate()->getByKey($context->getId(), $templateKey);
-            if ($template?->getLocalizedData('subject')) {
-                $mailable->subject($template->getLocalizedData('subject'));
-            }
-            if ($customBody !== null && $customBody !== '') {
-                $mailable->body($customBody);
-            } elseif ($template?->getLocalizedData('body')) {
-                $mailable->body($template->getLocalizedData('body'));
-            }
-            $mailable->sender($ctx->session->user)->recipients($recipients);
+            $context = $ctx->context();
+            $reviewer = $ctx->session->user;
+            $mailable = new $mailableClass($submission, $assignment, $context);
+            $template = Repo::emailTemplate()->getByKey($context->getId(), $mailableClass::getEmailTemplateKey());
+            $mailable->sender($reviewer)
+                ->replyTo($reviewer->getEmail(), $reviewer->getFullName())
+                ->recipients($recipients)
+                ->subject($template->getLocalizedData('subject'))
+                ->body($customBody ?: $template->getLocalizedData('body'));
             Mail::send($mailable);
-            Repo::emailLogEntry()->logMailable($eventType, $mailable, $submission, $ctx->session->user);
+            Repo::emailLogEntry()->logMailable($eventType, $mailable, $submission, $reviewer);
             return true;
         } catch (\Throwable $e) {
             error_log('lorenzoOjsMcp: reviewer notification failed: ' . $e->getMessage());
             return false;
         }
+    }
+
+    /**
+     * Tell the assigned editors that the review is in, as PKPReviewerReviewStep3Form: a
+     * notification for each, and an email unless the editor turned those off.
+     */
+    protected static function notifyReviewComplete(Submission $submission, ReviewAssignment $assignment, ToolContext $ctx): bool
+    {
+        $context = $ctx->context();
+        $sent = false;
+        /** @var NotificationSubscriptionSettingsDAO $subscriptions */
+        $subscriptions = DAORegistry::getDAO('NotificationSubscriptionSettingsDAO');
+        foreach (self::assignedEditors($submission) as $editor) {
+            try {
+                $notification = (new NotificationManager())->createNotification(
+                    $editor->getId(),
+                    Notification::NOTIFICATION_TYPE_REVIEWER_COMMENT,
+                    $context->getId(),
+                    PKPApplication::ASSOC_TYPE_REVIEW_ASSIGNMENT,
+                    $assignment->getId()
+                );
+                $blocked = $subscriptions->getNotificationSubscriptionSettings(NotificationSubscriptionSettingsDAO::BLOCKED_EMAIL_NOTIFICATION_KEY, $editor->getId(), $context->getId());
+                if (!$notification || in_array(Notification::NOTIFICATION_TYPE_REVIEWER_COMMENT, $blocked)) {
+                    continue;
+                }
+                $template = Repo::emailTemplate()->getByKey($context->getId(), ReviewCompleteNotifyEditors::getEmailTemplateKey());
+                $mailable = (new ReviewCompleteNotifyEditors($context, $submission, $assignment))
+                    ->from($context->getData('contactEmail'), $context->getData('contactName'))
+                    ->recipients([$editor])
+                    ->subject($template->getLocalizedData('subject'))
+                    ->body($template->getLocalizedData('body'))
+                    ->allowUnsubscribe($notification);
+                Mail::send($mailable);
+                Repo::emailLogEntry()->logMailable(SubmissionEmailLogEventType::REVIEW_COMPLETE, $mailable, $submission, $editor);
+                $sent = true;
+            } catch (\Throwable $e) {
+                error_log('lorenzoOjsMcp: reviewer notification failed: ' . $e->getMessage());
+            }
+        }
+        return $sent;
     }
 }

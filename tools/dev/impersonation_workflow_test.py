@@ -66,6 +66,9 @@ check('2b: author created submission', bool(sid), created)
 
 # 3. Logout back to manager, send submission to review and assign reviewer
 step('logout_as', {})
+editor_group = next(g['userGroupId'] for g in journal_info['userGroups'] if g['role'] == 'section_editor')
+editor_id = next(u['userId'] for u in step('search_users', {'search': 'editor@example.org'})['items'])
+step('assign_participant', {'submissionId': sid, 'userId': editor_id, 'userGroupId': editor_group})
 step('record_decision', {'submissionId': sid, 'decision': 'send_to_review'})
 reviewers = step('search_reviewers', {'search': 'reviewer'})
 reviewer_id = reviewers['items'][0]['userId']
@@ -85,7 +88,8 @@ pending = step('reviewer_list_assignments', {'status': 'pending'})
 check('4a: reviewer sees pending assignment', any(i['reviewAssignmentId'] == raid for i in pending.get('items', [])), pending)
 detail_before = step('reviewer_get_assignment', {'reviewAssignmentId': raid})
 check('4b: double-anonymous hides authors', 'authors' not in detail_before.get('submission', {}), detail_before)
-step('reviewer_respond_request', {'reviewAssignmentId': raid, 'decision': 'accept', 'competingInterests': 'None'})
+answered = step('reviewer_respond_request', {'reviewAssignmentId': raid, 'decision': 'accept', 'competingInterests': 'None'})
+check('4c: the editor is told by email that the reviewer accepted', answered.get('emailSent') is True, answered)
 detail_after = step('reviewer_get_assignment', {'reviewAssignmentId': raid})
 review_file_id = detail_after['reviewFiles'][0]['fileId']
 step('reviewer_get_file', {'reviewAssignmentId': raid, 'fileId': review_file_id, 'format': 'text'})
@@ -95,12 +99,13 @@ step('reviewer_upload_attachment', {
     'contentBase64': base64.b64encode(b'Annotated review notes').decode(),
     'viewable': True,
 })
-step('reviewer_submit_review', {
+submitted = step('reviewer_submit_review', {
     'reviewAssignmentId': raid,
     'recommendation': 'revisions_required',
     'commentsForAuthor': 'Please clarify the methodology section.',
     'commentsForEditor': 'CONFIDENTIAL_SECRET_NOTE_FOR_EDITOR',
 })
+check('4d: the editor is told by email that the review is in', submitted.get('emailSent') is True, submitted)
 
 # 5. Logout back to manager, confirm review and request revisions
 step('logout_as', {})
