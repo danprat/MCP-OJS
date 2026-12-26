@@ -239,8 +239,9 @@ class Formatter
             'authors' => self::authors($publication, $withEmails),
             'galleys' => [],
         ];
-        $citations = $publication->getData('citationsRaw');
-        if ($citations) {
+        // An object in OJS 3.5, that reads the citations when it is turned into text.
+        $citations = trim((string) $publication->getData('citationsRaw'));
+        if ($citations !== '') {
             $data['citationsRaw'] = $citations;
         }
         foreach ($publication->getData('galleys') ?? [] as $galley) {

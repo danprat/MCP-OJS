@@ -739,7 +739,7 @@ class AuthorTools
         $changes = [];
         foreach ($params as $field => $value) {
             if (!in_array($field, ['id', 'submissionId'], true)) {
-                $changes[$field] = ['before' => $publication->getData($field), 'after' => $value];
+                $changes[$field] = ['before' => $field === 'citationsRaw' ? (string) $publication->getData($field) : $publication->getData($field), 'after' => $value];
             }
         }
         if (!$ctx->confirmed()) {

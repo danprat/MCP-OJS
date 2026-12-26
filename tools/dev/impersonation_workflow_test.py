@@ -13,7 +13,7 @@ import datetime
 import json
 import sys
 sys.path.insert(0, __import__('os').path.dirname(__file__))
-from mcp import tool
+from mcp import call, tool
 
 T = sys.argv[1]
 J = 'journala'
@@ -92,6 +92,9 @@ check('4c: the editor is told by email that the reviewer accepted', answered.get
 detail_after = step('reviewer_get_assignment', {'reviewAssignmentId': raid})
 review_file_id = detail_after['reviewFiles'][0]['fileId']
 step('reviewer_get_file', {'reviewAssignmentId': raid, 'fileId': review_file_id, 'format': 'text'})
+_, answer = call(T, 'tools/call', {'name': 'reviewer_get_file', 'arguments': {'journal': 'journala', 'reviewAssignmentId': raid, 'fileId': review_file_id, 'format': 'file'}})
+blobs = [c['resource']['blob'] for c in answer['result']['content'] if c['type'] == 'resource']
+check('4b2: format=file sends the file once, as a resource', len(blobs) == 1 and json.dumps(answer).count(blobs[0]) == 1 and len(base64.b64decode(blobs[0])) == answer['result']['structuredContent']['size'], str(answer)[:400])
 step('reviewer_upload_attachment', {
     'reviewAssignmentId': raid,
     'fileName': 'reviewer-notes.txt',
@@ -145,6 +148,19 @@ still_me = step('whoami', {})
 check('7a: per-call actAs kept owner session intact', not still_me.get('impersonating'), still_me)
 wf_after = step('get_submission_workflow', {'submissionId': sid})
 check('7b: review round updated after revision', bool(wf_after.get('reviewRounds')), wf_after)
+
+# 8. The references are read back as text
+references = 'Doe, J. (2020). First reference.\nRoe, R. (2021). Second reference.'
+step('update_publication_metadata', {'submissionId': sid, 'citationsRaw': references})
+read_back = step('get_submission', {'submissionId': sid})['publication'].get('citationsRaw')
+check('8: get_submission returns the references', read_back == references, read_back)
+
+# 9. Accepting without files warns that the copyeditor gets none, and says how to add one
+accepted = step('record_decision', {'submissionId': sid, 'decision': 'accept', 'promoteFileIds': []})
+check('9a: accepting without files warns', 'fileStage=final' in accepted.get('warning', ''), accepted)
+step('upload_submission_file', {'submissionId': sid, 'fileStage': 'final', 'fileName': 'final.txt', 'contentBase64': base64.b64encode(b'Final manuscript').decode(), 'genreId': 1})
+final = step('list_submission_files', {'submissionId': sid, 'fileStages': ['final']})
+check('9b: the copyeditor has the file', [f['name'] for f in final.get('files', [])] == ['final.txt'], final)
 
 print('FAILURES:', fails)
 sys.exit(1 if fails else 0)

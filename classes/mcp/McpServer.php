@@ -566,14 +566,19 @@ class McpServer
         $this->audit->log($entry);
     }
 
-    /** A tool result: the data as text (every client reads it) and as structured content. */
+    /**
+     * A tool result: the data as text (every client reads it) and as structured content. Content
+     * blocks the tool passes in "_mcpContent" (a file) follow the text, and only there.
+     */
     protected function toolResult(array $data, bool $isError): array
     {
+        $blocks = $data['_mcpContent'] ?? [];
+        unset($data['_mcpContent']);
         return [
             'content' => [[
                 'type' => 'text',
                 'text' => json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT | JSON_INVALID_UTF8_SUBSTITUTE),
-            ]],
+            ], ...$blocks],
             'structuredContent' => (object) $data,
             'isError' => $isError,
         ];
