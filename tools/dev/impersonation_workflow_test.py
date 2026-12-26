@@ -75,10 +75,9 @@ reviewer_id = reviewers['items'][0]['userId']
 assigned = step('assign_reviewer', {
     'submissionId': sid,
     'reviewerId': reviewer_id,
-    'responseDueDate': day(7),
-    'reviewDueDate': day(21),
     'reviewMethod': 'double_anonymous',
 })
+check('without due dates the assignment takes the journal\'s own', day(1) < assigned.get('responseDueDate', '') <= assigned.get('reviewDueDate', ''), assigned)
 raid = assigned.get('reviewAssignmentId')
 check('3: reviewer assigned', bool(raid), assigned)
 

@@ -14,6 +14,7 @@
 
 namespace APP\plugins\generic\mcpOjs\classes\tools;
 
+use APP\core\Application;
 use APP\facades\Repo;
 use APP\issue\Issue;
 use APP\plugins\generic\mcpOjs\classes\mcp\ToolContext;
@@ -98,7 +99,8 @@ class IssueTools
             'year' => $issue->getYear(),
             'title' => Formatter::multilingual($issue->getData('title')),
             'published' => (bool) $issue->getData('published'),
-            'current' => (bool) $issue->getData('current'),
+            // OJS 3.5 keeps the current issue in the journal, not in the issue.
+            'current' => (int) Application::getContextDAO()->getById($issue->getJournalId())?->getData('currentIssueId') === $issue->getId(),
             'datePublished' => $issue->getData('datePublished'),
             'urlPath' => $issue->getData('urlPath'),
         ], fn ($v) => $v !== null && $v !== '');
@@ -248,6 +250,6 @@ class IssueTools
                 }
             }
         }
-        return ['applied' => true] + $plan;
+        return ['applied' => true, 'issue' => self::issueSummary(Repo::issue()->get($issue->getId()))] + $plan;
     }
 }
