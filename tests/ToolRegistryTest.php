@@ -82,7 +82,7 @@ class ToolRegistryTest extends PKPTestCase
 
     public function testManagerOnlyToolsAreForManagers(): void
     {
-        foreach (['login_as', 'logout_as', 'invite_user', 'assign_user_roles', 'remove_user_roles', 'set_user_status', 'update_user', 'update_journal_settings', 'create_section', 'update_payment_settings', 'deposit_dois', 'assign_dois', 'mark_dois', 'publish_issue'] as $name) {
+        foreach (['login_as', 'logout_as', 'invite_user', 'create_user', 'assign_user_roles', 'remove_user_roles', 'set_user_status', 'update_user', 'update_journal_settings', 'create_section', 'update_payment_settings', 'deposit_dois', 'assign_dois', 'mark_dois', 'publish_issue'] as $name) {
             $this->assertSame(ToolRegistry::MANAGERS, ToolRegistry::get($name)->roles, $name);
         }
         foreach (['whoami', 'login_as', 'logout_as'] as $name) {

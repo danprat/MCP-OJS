@@ -12,6 +12,7 @@ import base64
 import datetime
 import json
 import sys
+import time
 sys.path.insert(0, __import__('os').path.dirname(__file__))
 from mcp import call, tool
 
@@ -161,6 +162,30 @@ check('9a: accepting without files warns', 'fileStage=final' in accepted.get('wa
 step('upload_submission_file', {'submissionId': sid, 'fileStage': 'final', 'fileName': 'final.txt', 'contentBase64': base64.b64encode(b'Final manuscript').decode()})
 final = step('list_submission_files', {'submissionId': sid, 'fileStages': ['final']})
 check('9b: the copyeditor has the file', [f['name'] for f in final.get('files', [])] == ['final.txt'], final)
+
+# 10. Accounts created at once can work on a submission at once; the password never comes back
+new = {}
+for role in ('author', 'section_editor', 'reviewer'):
+    name = f'{role.replace("_", "")}{int(time.time())}'
+    group_id = next(g['userGroupId'] for g in journal_info['userGroups'] if g['role'] == role)
+    new[role] = step('create_user', {'email': f'{name}@example.org', 'username': name, 'givenName': {'en': 'New'}, 'familyName': {'en': role}, 'userGroupIds': [group_id], 'sendEmail': role != 'reviewer'})
+    # emailSent depends on the mail server of the OJS under test.
+    check(f'10a: {role} created', bool(new[role].get('userId')) and isinstance(new[role].get('emailSent'), bool), new[role])
+    check(f'10b: {role} password is not returned', 'password' not in new[role], new[role])
+step('create_user', {'email': new['author'].get('email'), 'givenName': {'en': 'Again'}, 'userGroupIds': [group_id]}, expect_error=True)
+second = step('author_create_submission', {
+    'actAs': new['author'].get('username'),
+    'sectionId': section_id,
+    'title': {'en': 'Submission of a new account'},
+    'abstract': {'en': '<p>By an author created through MCP.</p>'},
+    'files': [{'fileName': 'manuscript.txt', 'contentBase64': manuscript_b64}],
+    'submit': True,
+}).get('submissionId')
+step('assign_participant', {'submissionId': second, 'userId': new['section_editor'].get('userId'), 'userGroupId': editor_group})
+step('record_decision', {'submissionId': second, 'decision': 'send_to_review'})
+check('10c: the reviewer was not emailed', new['reviewer'].get('emailSent') is False, new['reviewer'])
+invited = step('assign_reviewer', {'submissionId': second, 'reviewerId': new['reviewer'].get('userId'), 'sendEmail': False})
+check('10d: the new reviewer is assigned', bool(invited.get('reviewAssignmentId')), invited)
 
 print('FAILURES:', fails)
 sys.exit(1 if fails else 0)

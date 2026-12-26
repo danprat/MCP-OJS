@@ -600,6 +600,12 @@ msgstr "Invite to roles"
 msgid "plugins.generic.mcpOjs.tool.invite_user.description"
 msgstr "Invite a person to roles by email (OJS invitation)."
 
+msgid "plugins.generic.mcpOjs.tool.create_user"
+msgstr "Create account"
+
+msgid "plugins.generic.mcpOjs.tool.create_user.description"
+msgstr "Create an account with roles at once; OJS emails the password to the person."
+
 msgid "plugins.generic.mcpOjs.tool.assign_user_roles"
 msgstr "Add roles"
 
