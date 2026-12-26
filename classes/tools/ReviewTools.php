@@ -389,10 +389,14 @@ class ReviewTools
         return (int) $id;
     }
 
+    /** A date argument, or its default: a database date, or the Unix timestamp OJS's reviewer form starts with. */
     protected static function date(ToolContext $ctx, string $name, ?string $default): ?string
     {
         $value = $ctx->arg($name);
         if ($value === null || $value === '') {
+            if (ctype_digit((string) $default)) {
+                return date('Y-m-d', (int) $default);
+            }
             return $default ? substr($default, 0, 10) : null;
         }
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $value) || !strtotime((string) $value)) {

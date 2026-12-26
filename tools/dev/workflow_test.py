@@ -52,7 +52,9 @@ fee = tool(T, "set_publication_fee_status", {"journal": J, "submissionId": SID, 
 print("ok   set_publication_fee_status " + json.dumps(fee["data"], ensure_ascii=False)[:120])  # waived, or the fee is off
 step("publish_publication", {"submissionId": SID, "issueId": iid})
 step("get_issue", {"issueId": iid}, confirm=False)
-step("publish_issue", {"issueId": iid})
+published = step("publish_issue", {"issueId": iid})
+if not (published["issue"]["published"] and published["issue"]["current"]):
+    print("FAIL publish_issue: the answer does not say the issue is published"); fails += 1
 step("get_submission", {"submissionId": SID}, confirm=False)
 step("create_publication_version", {"submissionId": SID})
 step("record_decision", {"submissionId": SID, "decision": "decline"}, expect_error=True)
