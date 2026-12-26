@@ -146,5 +146,11 @@ check('7a: per-call actAs kept owner session intact', not still_me.get('imperson
 wf_after = step('get_submission_workflow', {'submissionId': sid})
 check('7b: review round updated after revision', bool(wf_after.get('reviewRounds')), wf_after)
 
+# 8. The references are read back as text
+references = 'Doe, J. (2020). First reference.\nRoe, R. (2021). Second reference.'
+step('update_publication_metadata', {'submissionId': sid, 'citationsRaw': references})
+read_back = step('get_submission', {'submissionId': sid})['publication'].get('citationsRaw')
+check('8: get_submission returns the references', read_back == references, read_back)
+
 print('FAILURES:', fails)
 sys.exit(1 if fails else 0)

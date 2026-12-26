@@ -197,7 +197,7 @@ class PaymentTools
         $submission = $ctx->submission();
         $manager = self::manager();
         if (!$manager->publicationEnabled()) {
-            throw ToolError::invalid('publication_fee_off', 'The publication fee is not on in this journal (payments off or fee 0).');
+            throw ToolError::invalid('publication_fee_off', 'The publication fee is not on in this journal: payments are off, the fee is 0, or the payment method is not configured (paymentMethodConfigured in get_payment_settings; set it up under Distribution > Payments).');
         }
         $status = (string) $ctx->arg('status');
         if (!in_array($status, ['paid', 'waived', 'unpaid'], true)) {

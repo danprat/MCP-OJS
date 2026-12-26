@@ -194,7 +194,8 @@ class PluginTools
                     'description' => strip_tags((string) $plugin->getDescription()),
                     'enabled' => $enabled,
                     'version' => ($version = $plugin->getCurrentVersion()) ? $version->getVersionString() : null,
-                    'activeTheme' => $plugin instanceof ThemePlugin ? $plugin->isActive() : null,
+                    // isActive() reads the theme of the site when the call came through the site's endpoint.
+                    'activeTheme' => $plugin instanceof ThemePlugin ? $context->getData('themePluginPath') === basename($plugin->getPluginPath()) : null,
                     'sitePlugin' => $plugin->isSitePlugin() ?: null,
                     'mcpTools' => $toolsByPlugin[strtolower(basename($plugin->getPluginPath()))] ?? null,
                 ], fn ($v) => $v !== null && $v !== '');
