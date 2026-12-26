@@ -12,8 +12,8 @@ A generic plugin for **Open Journal Systems (OJS) 3.5** that puts a **[Model Con
 > **Formerly `ojsbrMcp`.** Since 5.3.0.0 the plugin is called **Lorenzo OJS MCP** (folder `lorenzoOjsMcp`). Upgrading from `ojsbrMcp`: install Lorenzo OJS MCP as a new plugin. On install it takes over the old tables (every credential and the whole audit log) and settings, is enabled in the same journals and turns `ojsbrMcp` off; then delete `plugins/generic/ojsbrMcp`. The endpoint (`/api/v1/mcp`) and the agents' tokens do not change. The old page (`ojsbrMcp`) redirects to the new one, and the hook `OjsbrMcp::tools` still works next to `LorenzoOjsMcp::tools`. If the endpoint answers 404 right after the upgrade, clear the data cache (*Administration › Clear Data Caches*).
 
 - **One credential per agent**, as many as needed ("Codex – production", "Cloud – staging"…), each with **its own journals and its own tools**.
-- A credential **acts as the OJS account of the person who created it** and can only **narrow** what that account may do. The account's roles, assignments and state are read again **at every call**.
-- **Every call is audited** — refused and failed ones included — without tokens or editorial content.
+- A credential **acts as the OJS account of the person who created it** and can only **narrow** what that account may do. Site administrators and journal managers may also opt in to **Login As (impersonation)** to act as administrable reviewers, authors, and editors from a single credential. Roles, assignments and account state are read again **at every call**.
+- **Every call is audited** — refused and failed ones included, with both owner and acting user when using Login As — without tokens or editorial content.
 - Tools that change OJS **return a preview first** and only apply on a second call with `confirm=true`, after the person approves.
 
 > **Developed and maintained by [OJSBR](https://ojsbr.com).** Private for now.
@@ -22,7 +22,7 @@ A generic plugin for **Open Journal Systems (OJS) 3.5** that puts a **[Model Con
 
 | Application | Branch | Plugin release | Tested on |
 |-------------|--------|----------------|-----------|
-| OJS 3.5.x | [`stable-3_5_0`](../../tree/stable-3_5_0) *(default)* | 5.2.0.0 | OJS **3.5.0.6** (pkp-lib 3_5_0-6), PHP 8.3, MariaDB 11.4 |
+| OJS 3.5.x | [`stable-3_5_0`](../../tree/stable-3_5_0) *(default)* | 5.3.0.0 | OJS **3.5.0.6** (pkp-lib 3_5_0-6), PHP 8.3, MariaDB 11.4 |
 
 The first number of the version names the OJS line (5 = OJS 3.5). OMP and OPS are not supported.
 
@@ -35,14 +35,18 @@ The first number of the version names the OJS line (5 = OJS 3.5). OMP and OPS ar
  ───────────────────────────────           ─────────────────────────────────────────────────────
  POST /index.php/index/api/v1/mcp   ──►    plugin API controller (Streamable HTTP, JSON-RPC 2.0)
  Authorization: Bearer ojsmcp_…             1. token → credential (SHA-256 lookup), not revoked/expired
-                                            2. bound account exists and is not disabled
-                                            3. journal ∈ credential ∩ plugin enabled ∩ account has an editorial role now
-                                            4. tool ∈ credential ∩ tool's roles ∩ account's roles in that journal
-                                            5. submission belongs to that journal (checked on the server)
-                                               and the account can open it (Repo::user()->getAccessibleWorkflowStages)
-                                            6. the core's own checks for the action (DecisionAllowedPolicy,
-                                               canEditPublication, QueriesAccessHelper, file stage access…)
-                                            7. run as the account, inside that journal → audit entry
+                                            2. owner account exists and is not disabled
+                                            3. optional Login As (login_as or per-call actAs):
+                                               allow_impersonation + Validation::canAdminister(target, owner)
+                                            4. journal ∈ credential ∩ plugin enabled ∩ acting account role
+                                               (editorial roles; or author/reviewer when using Login As)
+                                            5. tool ∈ credential ∩ tool's roles ∩ acting account's roles
+                                            6. submission belongs to that journal (checked on the server)
+                                               and the acting account can access it (editorial stages,
+                                               author StageAssignment, or own ReviewAssignment)
+                                            7. the core's own checks (DecisionAllowedPolicy, canEditPublication,
+                                               QueriesAccessHelper, blind-review isolation, file stage access…)
+                                            8. run as the acting account → audit entry (owner + acting_user_id)
 ```
 
 - **Endpoints** (Streamable HTTP; stateless — no `Mcp-Session-Id`):
@@ -245,7 +249,7 @@ The MCP server also uses the other OJSBR plugins installed in the journal:
 
 **Settings › Lorenzo OJS MCP › Audit log** — filters by credential, result, tool and period.
 
-Every tool call (`success`, `preview`, `denied`, `invalid`, `error`, `limited`), every refused authentication (`unauthenticated`: missing/invalid/revoked/expired token, disabled account) and every credential change (created, revoked, journal removed) is written with: date and time, credential, bound account, acting manager (credential changes), journal, tool, submission, result, error code, IP, user agent, duration and **identifiers and options only** (`journal`, `submissionId`, `decision`, `reviewAssignmentId`, `confirm`…). **Tokens, titles, abstracts, messages, email bodies and file contents are never recorded**; anything shaped like a token is redacted. Entries have no foreign keys and outlive revoked credentials, users and journals. Managers see their journal's entries; administrators see all.
+Every tool call (`success`, `preview`, `denied`, `invalid`, `error`, `limited`), every refused authentication (`unauthenticated`: missing/invalid/revoked/expired token, disabled account), every Login As change (`impersonation.start`, `impersonation.stop`) and every credential change (created, revoked, journal removed) is written with: date and time, credential, bound owner account, acting account (`acting_user_id` when using Login As), acting manager (credential changes), journal, tool, submission, result, error code, IP, user agent, duration and **identifiers and options only** (`journal`, `submissionId`, `decision`, `reviewAssignmentId`, `actAs`, `targetUserId`, `recommendation`, `saveDraft`, `confirm`…). **Tokens, titles, abstracts, messages, review comments, decline reasons, email bodies and file contents are never recorded**; anything shaped like a token is redacted. Entries have no foreign keys and outlive revoked credentials, users and journals. Managers see their journal's entries; administrators see all.
 
 There is a rate limit per credential (default **120 tool calls per minute**; site administrators change it, and the largest file a tool reads or receives — default 20 MB — in *Settings*).
 
@@ -374,6 +378,8 @@ python3 tools/dev/workflow_test.py "$TOKEN" 2                     # editorial wo
 python3 tools/dev/acceptance_test.py                              # criteria 2–5
 read ID TOKEN2 <<< "$(tools/dev/ojs.sh php plugins/generic/lorenzoOjsMcp/tools/dev/admin.php credential manager Manager journala all noconfirm)"
 python3 tools/dev/manager_test.py "$TOKEN2" 2                      # people, settings, payments, DOIs, SSE progress
+read ID TOKEN3 <<< "$(tools/dev/ojs.sh php plugins/generic/lorenzoOjsMcp/tools/dev/admin.php credential manager Impersonator journala all noconfirm impersonate)"
+python3 tools/dev/impersonation_workflow_test.py "$TOKEN3"        # Login As: author create → review → revision → discussion
 ```
 
 PHPUnit tests (`tests/`: class loading against pkp-lib, locales, tokens, audit sanitising, tool schemas, token extraction) run in the dev container with [`tools/dev/phpunit-bootstrap.php`](tools/dev/phpunit-bootstrap.php). `tools/` and `tests/` are left out of the package.
@@ -393,7 +399,7 @@ PHPUnit tests (`tests/`: class loading against pkp-lib, locales, tokens, audit s
 - People: invitations follow the OJS 3.5 flow (the person accepts by email); passwords are never set by the agent. Accounts are changed only where `Validation::canAdminister()` allows.
 - No MCP resources or prompts; no server-initiated (`GET`) event stream.
 - File tools send and receive files as base64 within the size limit; text extraction from PDF and Word files needs the helper programs of OJS search set in `config.inc.php` (off by default; see [Text extraction from PDF and Word](#text-extraction-from-pdf-and-word-recommended)).
-- The descriptions sent to agents are in English (models follow them best); the credential form shows them translated.
+- The interface, documentation, and tool descriptions sent to agents are in English only.
 
 ## Roadmap
 
