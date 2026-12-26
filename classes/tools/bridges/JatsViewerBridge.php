@@ -1,7 +1,7 @@
 <?php
 
 /**
- * @file plugins/generic/lorenzoOjsMcp/classes/tools/bridges/JatsViewerBridge.php
+ * @file plugins/generic/mcpOjs/classes/tools/bridges/JatsViewerBridge.php
  *
  * Copyright (c) 2026 OJSBR (https://ojsbr.com)
  * Distributed under the GNU GPL v3. For full terms see the file docs/COPYING.
@@ -12,13 +12,13 @@
  *  languages), and clearing its rendered copy after the XML is replaced.
  */
 
-namespace APP\plugins\generic\lorenzoOjsMcp\classes\tools\bridges;
+namespace APP\plugins\generic\mcpOjs\classes\tools\bridges;
 
 use APP\facades\Repo;
-use APP\plugins\generic\lorenzoOjsMcp\classes\mcp\ToolContext;
-use APP\plugins\generic\lorenzoOjsMcp\classes\mcp\ToolDefinition;
-use APP\plugins\generic\lorenzoOjsMcp\classes\mcp\ToolError;
-use APP\plugins\generic\lorenzoOjsMcp\classes\tools\ToolRegistry;
+use APP\plugins\generic\mcpOjs\classes\mcp\ToolContext;
+use APP\plugins\generic\mcpOjs\classes\mcp\ToolDefinition;
+use APP\plugins\generic\mcpOjs\classes\mcp\ToolError;
+use APP\plugins\generic\mcpOjs\classes\tools\ToolRegistry;
 
 class JatsViewerBridge extends Bridge
 {

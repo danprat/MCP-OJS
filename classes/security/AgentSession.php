@@ -1,7 +1,7 @@
 <?php
 
 /**
- * @file plugins/generic/lorenzoOjsMcp/classes/security/AgentSession.php
+ * @file plugins/generic/mcpOjs/classes/security/AgentSession.php
  *
  * Copyright (c) 2026 OJSBR (https://ojsbr.com)
  * Distributed under the GNU GPL v3. For full terms see the file docs/COPYING.
@@ -17,12 +17,12 @@
  *  core policies (SubmissionAccessPolicy, WorkflowStageAccessPolicy) are built on.
  */
 
-namespace APP\plugins\generic\lorenzoOjsMcp\classes\security;
+namespace APP\plugins\generic\mcpOjs\classes\security;
 
 use APP\core\Application;
 use APP\facades\Repo;
-use APP\plugins\generic\lorenzoOjsMcp\classes\mcp\ToolError;
-use APP\plugins\generic\lorenzoOjsMcp\LorenzoOjsMcpPlugin;
+use APP\plugins\generic\mcpOjs\classes\mcp\ToolError;
+use APP\plugins\generic\mcpOjs\McpOjsPlugin;
 use APP\submission\Submission;
 use PKP\context\Context;
 use PKP\db\DAORegistry;
@@ -69,7 +69,7 @@ class AgentSession
     public function __construct(
         public readonly Credential $credential,
         public readonly User $user,
-        protected LorenzoOjsMcpPlugin $plugin,
+        protected McpOjsPlugin $plugin,
         /** The journal of the endpoint address, when the agent connected to a journal's own endpoint. */
         public readonly ?Context $endpointContext = null,
         ?User $ownerUser = null,

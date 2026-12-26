@@ -1,7 +1,7 @@
 <?php
 
 /**
- * @file plugins/generic/lorenzoOjsMcp/classes/tools/PluginTools.php
+ * @file plugins/generic/mcpOjs/classes/tools/PluginTools.php
  *
  * Copyright (c) 2026 OJSBR (https://ojsbr.com)
  * Distributed under the GNU GPL v3. For full terms see the file docs/COPYING.
@@ -15,14 +15,14 @@
  *  type, or for keys a plugin bridge declares (classes/tools/bridges).
  */
 
-namespace APP\plugins\generic\lorenzoOjsMcp\classes\tools;
+namespace APP\plugins\generic\mcpOjs\classes\tools;
 
 use APP\core\Application;
 use APP\notification\NotificationManager;
-use APP\plugins\generic\lorenzoOjsMcp\classes\mcp\ToolContext;
-use APP\plugins\generic\lorenzoOjsMcp\classes\mcp\ToolDefinition;
-use APP\plugins\generic\lorenzoOjsMcp\classes\mcp\ToolError;
-use APP\plugins\generic\lorenzoOjsMcp\classes\tools\bridges\BridgeRegistry;
+use APP\plugins\generic\mcpOjs\classes\mcp\ToolContext;
+use APP\plugins\generic\mcpOjs\classes\mcp\ToolDefinition;
+use APP\plugins\generic\mcpOjs\classes\mcp\ToolError;
+use APP\plugins\generic\mcpOjs\classes\tools\bridges\BridgeRegistry;
 use PKP\db\DAORegistry;
 use PKP\notification\Notification;
 use PKP\plugins\Plugin;
@@ -214,7 +214,7 @@ class PluginTools
         if ($plugin instanceof ThemePlugin) {
             throw ToolError::invalid('use_set_active_theme', 'Themes are chosen with set_active_theme.');
         }
-        if (!$enabled && basename($plugin->getPluginPath()) === 'lorenzoOjsMcp') {
+        if (!$enabled && basename($plugin->getPluginPath()) === 'mcpOjs') {
             throw ToolError::denied('self', 'The MCP plugin cannot be turned off through MCP.');
         }
         if ($plugin->isSitePlugin()) {
@@ -267,7 +267,7 @@ class PluginTools
         if (!is_array($values) || !$values) {
             throw ToolError::invalid('missing_argument', '"settings" must be an object setting name => value.');
         }
-        if ($plugin instanceof \APP\plugins\generic\lorenzoOjsMcp\LorenzoOjsMcpPlugin) {
+        if ($plugin instanceof \APP\plugins\generic\mcpOjs\McpOjsPlugin) {
             throw ToolError::denied('self', 'The settings of the MCP plugin are changed on its own page.');
         }
         $contextId = $ctx->context()->getId();

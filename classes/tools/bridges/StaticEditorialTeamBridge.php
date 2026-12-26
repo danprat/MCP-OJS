@@ -1,7 +1,7 @@
 <?php
 
 /**
- * @file plugins/generic/lorenzoOjsMcp/classes/tools/bridges/StaticEditorialTeamBridge.php
+ * @file plugins/generic/mcpOjs/classes/tools/bridges/StaticEditorialTeamBridge.php
  *
  * Copyright (c) 2026 OJSBR (https://ojsbr.com)
  * Distributed under the GNU GPL v3. For full terms see the file docs/COPYING.
@@ -12,14 +12,14 @@
  *  plugin shows), read and written, cleaned by the plugin's own HTML filter.
  */
 
-namespace APP\plugins\generic\lorenzoOjsMcp\classes\tools\bridges;
+namespace APP\plugins\generic\mcpOjs\classes\tools\bridges;
 
 use APP\core\Application;
-use APP\plugins\generic\lorenzoOjsMcp\classes\mcp\ToolContext;
-use APP\plugins\generic\lorenzoOjsMcp\classes\mcp\ToolDefinition;
-use APP\plugins\generic\lorenzoOjsMcp\classes\mcp\ToolError;
-use APP\plugins\generic\lorenzoOjsMcp\classes\tools\Formatter;
-use APP\plugins\generic\lorenzoOjsMcp\classes\tools\ToolRegistry;
+use APP\plugins\generic\mcpOjs\classes\mcp\ToolContext;
+use APP\plugins\generic\mcpOjs\classes\mcp\ToolDefinition;
+use APP\plugins\generic\mcpOjs\classes\mcp\ToolError;
+use APP\plugins\generic\mcpOjs\classes\tools\Formatter;
+use APP\plugins\generic\mcpOjs\classes\tools\ToolRegistry;
 
 class StaticEditorialTeamBridge extends Bridge
 {

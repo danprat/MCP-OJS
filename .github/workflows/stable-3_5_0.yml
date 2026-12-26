@@ -1,5 +1,5 @@
 # Tests run only on pushes to the stable branches (the merge), never on pull requests or other
-# branches, so each change is tested once. To test a branch before merging: Actions → lorenzoOjsMcp →
+# branches, so each change is tested once. To test a branch before merging: Actions → MCP OJS →
 # Run workflow (or `gh workflow run stable-3_5_0.yml --ref <branch>`). Tags are not tested again
 # (they were tested on the merge). Documentation-only changes do not run the tests.
 on:
@@ -10,7 +10,7 @@ on:
       - '**.md'
       - 'docs/**'
   workflow_dispatch:
-name: lorenzoOjsMcp
+name: MCP OJS
 # A new push to the same branch cancels the run still going.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -19,7 +19,7 @@ jobs:
   # pkp/pkp-github-actions clones the plugin anonymously: it only runs while the repository is public.
   # Two combinations instead of four: both PHP versions and both databases are still covered
   # (8.3 + MySQL, 8.2 + PostgreSQL), at half the runner time.
-  lorenzoOjsMcp:
+  mcpOjs:
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -33,7 +33,7 @@ jobs:
           - application: ojs
             php-version: 8.2
             database: pgsql
-    name: lorenzoOjsMcp (${{ matrix.application }}, ${{ matrix.php-version }}, ${{ matrix.database }})
+    name: MCP OJS (${{ matrix.application }}, ${{ matrix.php-version }}, ${{ matrix.database }})
     steps:
       - uses: pkp/pkp-github-actions@v1
         with:
@@ -42,6 +42,21 @@ jobs:
           repository: pkp
           plugin: true
           dataset_inject: true
+      # The action above runs the plugin's tests on push and pull_request only. On a manual run it
+      # just installs OJS and ends green, so the tests are started here.
+      - name: Run plugin actions for manual run
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        shell: bash
+        run: source "$GITHUB_WORKSPACE/pkp-github-actions/.github/actions/run-plugin-actions.sh"
+        env:
+          DATASET_BRANCH: stable-3_5_0
+          APP_BRANCH: stable-3_5_0
+          GITHUB_EVENT_HEAD_REF: ${{ github.ref_name }}
+          GITHUB_EVENT_HEAD_REPO_HTML_URL: 'https://github.com/${{ github.repository }}'
+          GITHUB_EVENT_HEAD_REPO_NAME: ${{ github.event.repository.name }}
+      # tests.sh leaves this file when it reaches its end: without it, nothing was tested.
+      - name: The plugin tests ran to the end
+        run: test -f "$RUNNER_TEMP/mcpojs-tests-done"
 
   # While the repository is private: syntax of every PHP file on the PHP versions of OJS 3.5.
   lint:
@@ -65,4 +80,4 @@ jobs:
       - name: Only English locale is shipped and valid
         run: |
           test "$(ls -1 locale)" = "en"
-          grep -q '^msgid "plugins\.generic\.lorenzoOjsMcp\.' locale/en/locale.po
+          grep -q '^msgid "plugins\.generic\.mcpOjs\.' locale/en/locale.po

@@ -1,7 +1,7 @@
 <?php
 
 /**
- * @file plugins/generic/lorenzoOjsMcp/classes/tools/PaymentTools.php
+ * @file plugins/generic/mcpOjs/classes/tools/PaymentTools.php
  *
  * Copyright (c) 2026 OJSBR (https://ojsbr.com)
  * Distributed under the GNU GPL v3. For full terms see the file docs/COPYING.
@@ -14,15 +14,15 @@
  *  (BackendSubmissionsController::payment).
  */
 
-namespace APP\plugins\generic\lorenzoOjsMcp\classes\tools;
+namespace APP\plugins\generic\mcpOjs\classes\tools;
 
 use APP\core\Application;
 use APP\facades\Repo;
 use APP\payment\ojs\OJSCompletedPaymentDAO;
 use APP\payment\ojs\OJSPaymentManager;
-use APP\plugins\generic\lorenzoOjsMcp\classes\mcp\ToolContext;
-use APP\plugins\generic\lorenzoOjsMcp\classes\mcp\ToolDefinition;
-use APP\plugins\generic\lorenzoOjsMcp\classes\mcp\ToolError;
+use APP\plugins\generic\mcpOjs\classes\mcp\ToolContext;
+use APP\plugins\generic\mcpOjs\classes\mcp\ToolDefinition;
+use APP\plugins\generic\mcpOjs\classes\mcp\ToolError;
 use PKP\db\DAOResultFactory;
 use PKP\db\DAORegistry;
 use PKP\db\DBResultRange;

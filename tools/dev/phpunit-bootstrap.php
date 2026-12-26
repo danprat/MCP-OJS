@@ -2,7 +2,7 @@
 
 /**
  * PHPUnit bootstrap for the dev container (production image: no dev autoload).
- *   tools/dev/ojs.sh sh -c 'cd /var/www/html && php /tmp/phpunit.phar --bootstrap plugins/generic/lorenzoOjsMcp/tools/dev/phpunit-bootstrap.php --no-configuration plugins/generic/lorenzoOjsMcp/tests'
+ *   tools/dev/ojs.sh sh -c 'cd /var/www/html && php /tmp/phpunit.phar --bootstrap plugins/generic/mcpOjs/tools/dev/phpunit-bootstrap.php --no-configuration plugins/generic/mcpOjs/tests'
  */
 
 spl_autoload_register(function (string $class) {

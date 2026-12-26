@@ -4,8 +4,8 @@ name: Package plugin
 # GitHub Release is created), build the installable plugin package and attach it
 # to the matching Release automatically.
 #
-# The tarball unpacks as `<plugin>/…` (the repository name), so it can be
-# installed straight through OJS/OMP "Upload A New Plugin".
+# The tarball unpacks as `<plugin>/…` (the plugin folder name in
+# version.xml), so it can be installed straight through OJS/OMP "Upload A New Plugin".
 
 on:
   push:
@@ -24,7 +24,7 @@ jobs:
 
       - name: Build installable tarball
         run: |
-          NAME="${{ github.event.repository.name }}"
+          NAME=$(grep -oP '(?<=<application>)[^<]+' version.xml | head -1)
           TAG="${{ github.ref_name }}"
           git archive --format=tar.gz --prefix="$NAME/" -o "$NAME-$TAG.tar.gz" HEAD
           ls -l "$NAME-$TAG.tar.gz"
@@ -32,4 +32,4 @@ jobs:
       - name: Attach package to the Release
         uses: softprops/action-gh-release@v2
         with:
-          files: ${{ github.event.repository.name }}-${{ github.ref_name }}.tar.gz
+          files: "*-${{ github.ref_name }}.tar.gz"

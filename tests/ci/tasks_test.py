@@ -2,13 +2,13 @@
 """get_my_tasks along the life of a submission: every task appears for the people it waits for and
 goes away when it is done. Runs on the journals of tools/dev/seed.php, from the OJS folder:
 
-    OJS_BASE=http://localhost/index.php python3 plugins/generic/lorenzoOjsMcp/tests/ci/tasks_test.py
+    OJS_BASE=http://localhost/index.php python3 plugins/generic/mcpOjs/tests/ci/tasks_test.py
 """
 import base64, datetime, json, os, subprocess, sys, time, urllib.request
 
 BASE = os.environ.get('OJS_BASE', 'http://localhost/index.php').rstrip('/')
 PHP = os.environ.get('OJS_PHP', 'php').split()
-SETUP = 'plugins/generic/lorenzoOjsMcp/tests/ci/setup.php'
+SETUP = 'plugins/generic/mcpOjs/tests/ci/setup.php'
 J = 'journala'
 fails = passed = 0
 

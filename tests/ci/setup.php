@@ -1,7 +1,7 @@
 <?php
 
 /**
- * @file plugins/generic/lorenzoOjsMcp/tests/ci/setup.php
+ * @file plugins/generic/mcpOjs/tests/ci/setup.php
  *
  * Copyright (c) 2026 OJSBR (https://ojsbr.com)
  * Distributed under the GNU GPL v3. For full terms see the file docs/COPYING.
@@ -9,32 +9,32 @@
  * Helpers for the integration test of the CI (.github/actions/tests.sh), run from the OJS folder
  * against the PKP test dataset. Every command prints one line of JSON.
  *
- *   php plugins/generic/lorenzoOjsMcp/tests/ci/setup.php install
+ *   php plugins/generic/mcpOjs/tests/ci/setup.php install
  *       registers the plugin version, creates the tables, makes sure there are two journals,
  *       enables the plugin in all of them; prints the journals and a manager of the first one
- *   php plugins/generic/lorenzoOjsMcp/tests/ci/setup.php credential <username> <name> <journalPaths,> <tools,|all|read> [noconfirm]
+ *   php plugins/generic/mcpOjs/tests/ci/setup.php credential <username> <name> <journalPaths,> <tools,|all|read> [noconfirm]
  *       [impersonate]
- *   php plugins/generic/lorenzoOjsMcp/tests/ci/setup.php login-as-users <journalPath>
+ *   php plugins/generic/mcpOjs/tests/ci/setup.php login-as-users <journalPath>
  *       creates authors with plain and all-digit usernames, and an account without roles
- *   php plugins/generic/lorenzoOjsMcp/tests/ci/setup.php expire-login-as <credentialId>
- *   php plugins/generic/lorenzoOjsMcp/tests/ci/setup.php disable|enable <username>
- *   php plugins/generic/lorenzoOjsMcp/tests/ci/setup.php review-response-due <reviewAssignmentId> <YYYY-MM-DD>
- *   php plugins/generic/lorenzoOjsMcp/tests/ci/setup.php author-assignment add|remove <username> <submissionId>
- *   php plugins/generic/lorenzoOjsMcp/tests/ci/setup.php doi-error <submissionId>
+ *   php plugins/generic/mcpOjs/tests/ci/setup.php expire-login-as <credentialId>
+ *   php plugins/generic/mcpOjs/tests/ci/setup.php disable|enable <username>
+ *   php plugins/generic/mcpOjs/tests/ci/setup.php review-response-due <reviewAssignmentId> <YYYY-MM-DD>
+ *   php plugins/generic/mcpOjs/tests/ci/setup.php author-assignment add|remove <username> <submissionId>
+ *   php plugins/generic/mcpOjs/tests/ci/setup.php doi-error <submissionId>
  *       publishes the submission with a DOI whose deposit failed
- *   php plugins/generic/lorenzoOjsMcp/tests/ci/setup.php revoke <credentialId>
- *   php plugins/generic/lorenzoOjsMcp/tests/ci/setup.php audit <credentialId>
- *   php plugins/generic/lorenzoOjsMcp/tests/ci/setup.php remove-role|add-role <username> <journalPath> <roleId>
+ *   php plugins/generic/mcpOjs/tests/ci/setup.php revoke <credentialId>
+ *   php plugins/generic/mcpOjs/tests/ci/setup.php audit <credentialId>
+ *   php plugins/generic/mcpOjs/tests/ci/setup.php remove-role|add-role <username> <journalPath> <roleId>
  */
 
 require dirname(__DIR__, 5) . '/tools/bootstrap.php';
 
 use APP\core\Application;
 use APP\facades\Repo;
-use APP\plugins\generic\lorenzoOjsMcp\classes\migration\SchemaMigration;
-use APP\plugins\generic\lorenzoOjsMcp\classes\security\CredentialRepository;
-use APP\plugins\generic\lorenzoOjsMcp\classes\tools\bridges\BridgeRegistry;
-use APP\plugins\generic\lorenzoOjsMcp\classes\tools\ToolRegistry;
+use APP\plugins\generic\mcpOjs\classes\migration\SchemaMigration;
+use APP\plugins\generic\mcpOjs\classes\security\CredentialRepository;
+use APP\plugins\generic\mcpOjs\classes\tools\bridges\BridgeRegistry;
+use APP\plugins\generic\mcpOjs\classes\tools\ToolRegistry;
 use APP\submission\Submission;
 use Illuminate\Support\Facades\DB;
 use PKP\core\Core;
@@ -49,9 +49,9 @@ use PKP\stageAssignment\StageAssignment;
 use PKP\userGroup\relationships\UserUserGroup;
 use PKP\userGroup\UserGroup;
 
-class LorenzoOjsMcpCiSetup extends \PKP\cliTool\CommandLineTool
+class McpOjsCiSetup extends \PKP\cliTool\CommandLineTool
 {
-    public const SECOND_JOURNAL = 'lorenzoojsmcpci';
+    public const SECOND_JOURNAL = 'mcpojsci';
 
     public function execute()
     {
@@ -94,7 +94,7 @@ class LorenzoOjsMcpCiSetup extends \PKP\cliTool\CommandLineTool
             $locale = $first->getPrimaryLocale();
             $context = $contextDao->newDataObject();
             $context->setData('urlPath', self::SECOND_JOURNAL);
-            $context->setData('name', [$locale => 'lorenzoOjsMcp CI']);
+            $context->setData('name', [$locale => 'mcpOjs CI']);
             $context->setData('acronym', [$locale => 'MCPCI']);
             $context->setData('contactName', 'CI');
             $context->setData('contactEmail', 'ci@example.org');
@@ -109,7 +109,7 @@ class LorenzoOjsMcpCiSetup extends \PKP\cliTool\CommandLineTool
             UserUserGroup::withUserGroupIds($groups)->delete();
         }
 
-        $plugin = PluginRegistry::loadPlugin('generic', 'lorenzoOjsMcp');
+        $plugin = PluginRegistry::loadPlugin('generic', 'mcpOjs');
         $journals = [];
         foreach ($contextDao->getAll()->toIterator() as $context) {
             $plugin->updateSetting($context->getId(), 'enabled', true, 'bool');
@@ -234,8 +234,8 @@ class LorenzoOjsMcpCiSetup extends \PKP\cliTool\CommandLineTool
     /** The audit rows of a credential, and whether any audit row anywhere holds a token. */
     private function audit(int $credentialId): array
     {
-        $rows = DB::table('lorenzo_ojs_mcp_audit')->where('credential_id', $credentialId)->orderBy('audit_id')->get();
-        $all = json_encode(DB::table('lorenzo_ojs_mcp_audit')->get()->all());
+        $rows = DB::table('mcp_ojs_audit')->where('credential_id', $credentialId)->orderBy('audit_id')->get();
+        $all = json_encode(DB::table('mcp_ojs_audit')->get()->all());
         return [
             'rows' => $rows->map(fn ($r) => (array) $r)->all(),
             'tokenLeaked' => (bool) preg_match('/ojsmcp_[A-Za-z0-9_-]{20,}/', $all),
@@ -256,4 +256,4 @@ class LorenzoOjsMcpCiSetup extends \PKP\cliTool\CommandLineTool
     }
 }
 
-(new LorenzoOjsMcpCiSetup($argv ?? []))->execute();
+(new McpOjsCiSetup($argv ?? []))->execute();

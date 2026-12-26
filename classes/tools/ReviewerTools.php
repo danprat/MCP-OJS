@@ -1,7 +1,7 @@
 <?php
 
 /**
- * @file plugins/generic/lorenzoOjsMcp/classes/tools/ReviewerTools.php
+ * @file plugins/generic/mcpOjs/classes/tools/ReviewerTools.php
  *
  * Copyright (c) 2026 OJSBR (https://ojsbr.com)
  * Distributed under the GNU GPL v3. For full terms see the file docs/COPYING.
@@ -14,14 +14,14 @@
  *  Strict blind-review rules are enforced: double-anonymous reviews never expose author identities.
  */
 
-namespace APP\plugins\generic\lorenzoOjsMcp\classes\tools;
+namespace APP\plugins\generic\mcpOjs\classes\tools;
 
 use APP\core\Application;
 use APP\facades\Repo;
 use APP\notification\NotificationManager;
-use APP\plugins\generic\lorenzoOjsMcp\classes\mcp\ToolContext;
-use APP\plugins\generic\lorenzoOjsMcp\classes\mcp\ToolDefinition;
-use APP\plugins\generic\lorenzoOjsMcp\classes\mcp\ToolError;
+use APP\plugins\generic\mcpOjs\classes\mcp\ToolContext;
+use APP\plugins\generic\mcpOjs\classes\mcp\ToolDefinition;
+use APP\plugins\generic\mcpOjs\classes\mcp\ToolError;
 use APP\submission\Submission;
 use Illuminate\Support\Facades\Mail;
 use PKP\core\Core;
@@ -712,7 +712,7 @@ class ReviewerTools
             Repo::emailLogEntry()->logMailable($eventType, $mailable, $submission, $reviewer);
             return true;
         } catch (\Throwable $e) {
-            error_log('lorenzoOjsMcp: reviewer notification failed: ' . $e->getMessage());
+            error_log('mcpOjs: reviewer notification failed: ' . $e->getMessage());
             return false;
         }
     }
@@ -751,7 +751,7 @@ class ReviewerTools
                 Repo::emailLogEntry()->logMailable(SubmissionEmailLogEventType::REVIEW_COMPLETE, $mailable, $submission, $editor);
                 $sent = true;
             } catch (\Throwable $e) {
-                error_log('lorenzoOjsMcp: reviewer notification failed: ' . $e->getMessage());
+                error_log('mcpOjs: reviewer notification failed: ' . $e->getMessage());
             }
         }
         return $sent;

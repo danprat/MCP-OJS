@@ -1,7 +1,7 @@
 <?php
 
 /**
- * @file plugins/generic/lorenzoOjsMcp/classes/mcp/McpController.php
+ * @file plugins/generic/mcpOjs/classes/mcp/McpController.php
  *
  * Copyright (c) 2026 OJSBR (https://ojsbr.com)
  * Distributed under the GNU GPL v3. For full terms see the file docs/COPYING.
@@ -17,10 +17,10 @@
  *  authorised by the session the server builds from the credential, at every request.
  */
 
-namespace APP\plugins\generic\lorenzoOjsMcp\classes\mcp;
+namespace APP\plugins\generic\mcpOjs\classes\mcp;
 
-use APP\plugins\generic\lorenzoOjsMcp\classes\migration\SchemaMigration;
-use APP\plugins\generic\lorenzoOjsMcp\LorenzoOjsMcpPlugin;
+use APP\plugins\generic\mcpOjs\classes\migration\SchemaMigration;
+use APP\plugins\generic\mcpOjs\McpOjsPlugin;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -41,7 +41,7 @@ class McpController extends PKPBaseController
      */
     public static array $requestVars = [];
 
-    public function __construct(protected LorenzoOjsMcpPlugin $plugin, protected bool $siteWide)
+    public function __construct(protected McpOjsPlugin $plugin, protected bool $siteWide)
     {
         $this->_enforceRestrictedSite = false;
     }
@@ -63,9 +63,9 @@ class McpController extends PKPBaseController
 
     public function getGroupRoutes(): void
     {
-        Route::post('', $this->post(...))->name('lorenzoOjsMcp.post');
-        Route::get('', $this->notAllowed(...))->name('lorenzoOjsMcp.get');
-        Route::delete('', $this->notAllowed(...))->name('lorenzoOjsMcp.delete');
+        Route::post('', $this->post(...))->name('mcpOjs.post');
+        Route::get('', $this->notAllowed(...))->name('mcpOjs.get');
+        Route::delete('', $this->notAllowed(...))->name('mcpOjs.delete');
     }
 
     /**
@@ -91,7 +91,7 @@ class McpController extends PKPBaseController
         try {
             SchemaMigration::ensureUpToDate();
         } catch (\Throwable $e) {
-            error_log('lorenzoOjsMcp: could not update tables: ' . $e->getMessage());
+            error_log('mcpOjs: could not update tables: ' . $e->getMessage());
         }
         $server = new McpServer($this->plugin, $this->getRequest()->getContext());
         return $server->handle($illuminateRequest);
@@ -115,7 +115,7 @@ class McpController extends PKPBaseController
                 $session->getHandler()->destroy($session->getId());
             }
         } catch (\Throwable $e) {
-            error_log('lorenzoOjsMcp: could not discard the session of an agent request: ' . $e->getMessage());
+            error_log('mcpOjs: could not discard the session of an agent request: ' . $e->getMessage());
         }
         PKPSessionGuard::disableSession();
     }

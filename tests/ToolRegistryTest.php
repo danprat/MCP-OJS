@@ -1,7 +1,7 @@
 <?php
 
 /**
- * @file plugins/generic/lorenzoOjsMcp/tests/ToolRegistryTest.php
+ * @file plugins/generic/mcpOjs/tests/ToolRegistryTest.php
  *
  * Copyright (c) 2026 OJSBR (https://ojsbr.com)
  * Distributed under the GNU GPL v3. For full terms see the file docs/COPYING.
@@ -12,11 +12,11 @@
  *  and the confirmation argument on every tool that changes OJS.
  */
 
-namespace APP\plugins\generic\lorenzoOjsMcp\tests;
+namespace APP\plugins\generic\mcpOjs\tests;
 
-use APP\plugins\generic\lorenzoOjsMcp\classes\mcp\ToolDefinition;
-use APP\plugins\generic\lorenzoOjsMcp\classes\tools\TaskTools;
-use APP\plugins\generic\lorenzoOjsMcp\classes\tools\ToolRegistry;
+use APP\plugins\generic\mcpOjs\classes\mcp\ToolDefinition;
+use APP\plugins\generic\mcpOjs\classes\tools\TaskTools;
+use APP\plugins\generic\mcpOjs\classes\tools\ToolRegistry;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PKP\security\Role;
 use PKP\tests\PKPTestCase;
