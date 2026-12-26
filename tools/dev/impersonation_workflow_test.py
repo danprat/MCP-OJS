@@ -155,5 +155,12 @@ step('update_publication_metadata', {'submissionId': sid, 'citationsRaw': refere
 read_back = step('get_submission', {'submissionId': sid})['publication'].get('citationsRaw')
 check('8: get_submission returns the references', read_back == references, read_back)
 
+# 9. Accepting without files warns that the copyeditor gets none, and says how to add one
+accepted = step('record_decision', {'submissionId': sid, 'decision': 'accept', 'promoteFileIds': []})
+check('9a: accepting without files warns', 'fileStage=final' in accepted.get('warning', ''), accepted)
+step('upload_submission_file', {'submissionId': sid, 'fileStage': 'final', 'fileName': 'final.txt', 'contentBase64': base64.b64encode(b'Final manuscript').decode(), 'genreId': 1})
+final = step('list_submission_files', {'submissionId': sid, 'fileStages': ['final']})
+check('9b: the copyeditor has the file', [f['name'] for f in final.get('files', [])] == ['final.txt'], final)
+
 print('FAILURES:', fails)
 sys.exit(1 if fails else 0)

@@ -273,6 +273,10 @@ class WorkflowTools
                 }
                 $promote = ['to' => (int) $step->to, 'fileIds' => $selected];
                 $plan['promoteFiles'] = ['toFileStage' => FileTools::fileStageName((int) $step->to), 'selected' => $selected, 'available' => array_values($files)];
+                if (!$selected) {
+                    $plan['warning'] = 'No file goes along to the next stage' . ($files ? ': choose from promoteFiles.available with promoteFileIds.' : ': this decision has none to offer.')
+                        . ' Whoever works there finds none, unless one is uploaded after the decision: upload_submission_file with fileStage=' . FileTools::fileStageName((int) $step->to) . '.';
+                }
             }
         }
 
@@ -323,6 +327,7 @@ class WorkflowTools
             'decision' => $name,
             'emailsSent' => array_column($actions, 'id'),
             'copiedFileIds' => $copied,
+            ...array_intersect_key($plan, ['warning' => true]),
             'submission' => ['stage' => Formatter::stageName((int) $submission->getData('stageId')), 'status' => Formatter::statusName((int) $submission->getData('status'))],
         ];
     }
