@@ -134,8 +134,20 @@ class DateTools
             'review_answered' => Repo::reviewAssignment()->edit($target['assignment'], ['dateConfirmed' => $after]),
             'review_completed' => Repo::reviewAssignment()->edit($target['assignment'], ['dateCompleted' => $after]),
         };
-        self::log($ctx, $submission, "Date of the {$target['label']} corrected from " . substr($before, 0, 10) . " to {$date}. Reason: {$reason}");
+        self::log($ctx, $submission, self::correctionMessage((string) $submission->getData('locale'), $target['label'], substr($before, 0, 10), $date, $reason));
         return ['applied' => true] + $plan;
+    }
+
+    /**
+     * The entry of the activity log. In Indonesian for a manuscript in Indonesian: assessors read it.
+     * It says what was corrected and when it was entered, and never hides that it is a correction.
+     */
+    public static function correctionMessage(string $locale, string $label, string $from, string $to, string $reason): string
+    {
+        if (str_starts_with($locale, 'id')) {
+            return "Koreksi tanggal ({$label}) dari {$from} menjadi {$to}, dicatat di OJS pada " . date('Y-m-d') . ". Alasan: {$reason}";
+        }
+        return "Date of the {$label} corrected from {$from} to {$to}. Reason: {$reason}";
     }
 
     public static function addNote(ToolContext $ctx, array $args): array

@@ -1,6 +1,6 @@
 ---
 name: kelola-jurnal-ojs
-description: Mengelola jurnal ilmiah di Open Journal Systems (OJS) dari awal sampai akhir lewat server MCP OJS (tools seperti get_my_tasks, record_decision, assign_reviewer, publish_issue). Mencakup cek tugas harian, seleksi naskah masuk, mencari reviewer (di jurnal maupun lewat OpenAlex/Crossref), mengundang dan mengingatkannya, merangkum ulasan, keputusan editor, revisi, penyuntingan, galley, menerbitkan edisi, DOI, akun author/reviewer/editor, dan statistik. Gunakan skill ini setiap kali pengguna membicarakan jurnal OJS mereka, misalnya "cek jurnal saya", "ada naskah apa yang nunggu", "cari reviewer untuk naskah 12", "ulasannya sudah masuk, putuskan", "terbitkan edisi baru", "buat akun reviewer", "betulkan tanggal submit", "ulasannya kemarin lewat WA", "submission", "desk reject", atau "editorial workflow", walaupun mereka tidak menyebut OJS, MCP, atau nama tool-nya.
+description: Mengelola jurnal ilmiah di Open Journal Systems (OJS) dari awal sampai akhir lewat server MCP OJS (tools seperti get_my_tasks, record_decision, assign_reviewer, publish_issue). Mencakup cek tugas harian, seleksi naskah masuk, mencari reviewer (di jurnal maupun lewat OpenAlex/Crossref), mengundang dan mengingatkannya, merangkum ulasan, keputusan editor, revisi, penyuntingan, galley, menerbitkan edisi, DOI, akun author/reviewer/editor, dan statistik. Gunakan skill ini setiap kali pengguna membicarakan jurnal OJS mereka, misalnya "cek jurnal saya", "ada naskah apa yang nunggu", "cari reviewer untuk naskah 12", "ulasannya sudah masuk, putuskan", "terbitkan edisi baru", "buat akun reviewer", "betulkan tanggal submit", "ulasannya kemarin lewat WA", "siapkan bukti akreditasi", "riwayat naskah untuk asesor", "submission", "desk reject", atau "editorial workflow", walaupun mereka tidak menyebut OJS, MCP, atau nama tool-nya.
 compatibility: Membutuhkan server MCP OJS (plugin mcpOjs untuk OJS 3.5) yang sudah terhubung. Skrip pengirim berkas membutuhkan Python 3 dan shell.
 ---
 
@@ -78,6 +78,7 @@ Baca berkas berikut sesuai kebutuhan, bukan semuanya sekaligus:
 
 - `references/siklus-naskah.md`: langkah rinci tiap tahap, pilihan keputusan, dan jebakannya. **Baca sebelum mengundang reviewer, mengambil keputusan, atau menerbitkan.**
 - `references/peran-dan-akun.md`: bertindak sebagai author/reviewer (Login As), membuat atau mengundang akun.
+- `references/bukti-akreditasi.md`: menyiapkan bukti dan riwayat naskah untuk akreditasi. **Baca kalau pengguna menyebut akreditasi, asesor, atau ARJUNA.**
 - `references/proses-di-luar-ojs.md`: naskah, ulasan, atau keputusan yang terjadi lewat email atau WA dan dimasukkan belakangan. **Baca sebelum mengubah tanggal.**
 - `references/calon-reviewer-luar.md`: mencari calon reviewer baru lewat OpenAlex atau Crossref kalau yang terdaftar tidak cukup.
 - `references/pengaturan-dan-masalah.md`: DOI, biaya, pengaturan jurnal, statistik, dan arti kode error.
