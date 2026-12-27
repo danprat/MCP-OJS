@@ -112,12 +112,25 @@ check('and none of these created a submission', last() == before, (before, last(
 
 # The country of a contributor is what was given, never a guess
 account = next(u['userId'] for u in do('search_users', search='author@example.org')['items'] if u['email'] == 'author@example.org')
-do('update_user', userId=account, country='BR')
+do('update_user', userId=account, country='BR', affiliation={'en': 'University of the account'})
 sid = do('author_create_submission', 'author', submit=True, contributors=[
     {'givenName': 'Augusto', 'email': 'Author@example.org'},
-    {'givenName': 'Ani', 'email': 'ani@example.org'}, {'givenName': 'Budi', 'email': 'budi@example.org', 'country': 'id'}], **article)['submissionId']
+    {'givenName': 'Ani', 'email': 'ani@example.org'}, {'givenName': 'Budi', 'email': 'budi@example.org', 'country': 'id', 'affiliations': [{'en': 'Universitas Satu'}, 'Universitas Dua']}], **article)['submissionId']
 countries = {a['fullName']: a.get('country') for a in do('get_submission', submissionId=sid)['publication']['authors']}
 check('no country is made up; the one of the submitter comes from the account', countries == {'Augusto': 'BR', 'Ani': None, 'Budi': 'ID'}, countries)
+people = lambda: {a['fullName']: a for a in do('get_submission', submissionId=sid)['publication']['authors']}
+names = lambda: {n: a.get('affiliation') for n, a in people().items()}
+check('affiliations are kept; the one of the submitter comes from the account', names() == {'Augusto': 'University of the account', 'Ani': None, 'Budi': 'Universitas Satu; Universitas Dua'}, names())
+ani = {'submissionId': sid, 'contributorId': people()['Ani']['contributorId']}
+r = rpc(C, 'tools/call', {'name': 'update_contributor', 'arguments': {'journal': J, 'affiliations': [{'en': 'Universitas Tiga'}], **ani}})['structuredContent']
+check('the preview shows the affiliation and changes nothing', r.get('preview') is True and r['plan']['changes']['affiliations'] == {'before': [], 'after': ['Universitas Tiga']} and names()['Ani'] is None, r)
+do('update_contributor', affiliations=[{'en': 'Universitas Tiga'}], **ani)
+do('update_contributor', country='ID', **ani)
+check('an affiliation can be added later and stays when something else changes', names()['Ani'] == 'Universitas Tiga', names())
+do('update_contributor', affiliations=[], **ani)
+check('and removed', names()['Ani'] is None, names())
+r = rpc(T, 'tools/call', {'name': 'update_contributor', 'arguments': {'journal': J, 'affiliations': 'Universitas Tiga', **ani}})
+check('a text instead of a list is refused', r['isError'] and r['structuredContent'].get('error') == 'invalid_argument', r['structuredContent'])
 
 sid = do('author_create_submission', 'author', submit=True, **article)['submissionId']
 found = has('a submission without editor waits for the manager', None, 'submissions_without_editor')

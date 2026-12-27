@@ -13,9 +13,11 @@ Penulis dan reviewer sudah menyetujui bantuan ini lewat email atau WhatsApp, jad
 
 **Memasukkan naskah untuk penulis** (semua langkah dengan `actAs`):
 
-1. `get_journal` untuk `sectionId`, lalu `author_create_submission` dengan `submit: false`. Isi judul, abstrak, kata kunci, dan **semua** penulis sekarang, karena daftar penulis di draf hanya bisa diubah di web. Negara yang tidak diketahui jangan ditebak; kosongkan.
+1. `get_journal` untuk `sectionId`, lalu `author_create_submission` dengan `submit: false`. Isi judul, abstrak, kata kunci, dan **semua** penulis sekarang, karena menambah penulis sesudahnya hanya bisa di web. Data penulis yang sudah ada bisa dibetulkan dengan `update_contributor` (tanpa `actAs`). Isi `affiliations` tiap penulis dari naskahnya, karena afiliasi tampil di artikel dan sering dinilai saat akreditasi. Negara atau afiliasi yang tidak diketahui jangan ditebak; kosongkan dan sebutkan di laporan.
 2. Kirim berkasnya dengan `scripts/kirim_berkas.py author_upload_submission_file ... --arg actAs=USERNAME`.
 3. `author_submit_submission`. OJS memeriksa dulu dan menyebut yang kurang. Setelah terkirim, editor dan penulis menerima email.
+
+Kalau `contributors` tidak punya kolom `affiliations` (sebelum MCP OJS 5.4.2.1): untuk penulis tunggal jangan isi `contributors`, supaya OJS mengambil datanya dari akun. Untuk beberapa penulis, laporkan bahwa afiliasinya harus diisi di **Publication › Contributors**.
 
 Kedua tool terakhir ada sejak MCP OJS 5.4.2.0 dan hanya pada token yang dibuat sesudahnya. Kalau tidak ada, jangan membuat draf karena tidak bisa diselesaikan dari sini; minta naskahnya dikirim di web.
 

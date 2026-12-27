@@ -24,6 +24,7 @@ use APP\plugins\generic\mcpOjs\classes\mcp\ToolError;
 use APP\publication\Publication;
 use APP\submission\Submission;
 use Illuminate\Support\Facades\Mail;
+use PKP\affiliation\Affiliation;
 use PKP\db\DAORegistry;
 use PKP\mail\mailables\PublicationVersionNotify;
 use PKP\notification\Notification;
@@ -77,7 +78,7 @@ class PublicationTools
             new ToolDefinition(
                 'update_contributor',
                 'Edit contributor',
-                'Change a contributor (author) of an unpublished version: names, email, country, URL, biography, competing interests, listing in browse.',
+                'Change a contributor (author) of an unpublished version: names, affiliations, email, country, URL, biography, competing interests, listing in browse.',
                 'publication',
                 ['properties' => [
                     'submissionId' => $submissionId,
@@ -86,6 +87,7 @@ class PublicationTools
                     'givenName' => $multilingual,
                     'familyName' => $multilingual,
                     'preferredPublicName' => $multilingual,
+                    'affiliations' => ['type' => 'array', 'items' => $multilingual, 'description' => 'Institutions, one item each, e.g. [{"en": "Universitas Gadjah Mada"}]. Replaces the ones there are; [] removes them.'],
                     'biography' => $multilingual,
                     'competingInterests' => $multilingual,
                     'email' => ['type' => 'string'],
@@ -226,6 +228,30 @@ class PublicationTools
         return ['applied' => true, 'publicationId' => $publication->getId(), 'changed' => array_keys($changes)];
     }
 
+    /**
+     * Affiliations from the argument of a tool: a list with one name per institution, as locale => name
+     * or as text in the language of the submission.
+     *
+     * @return Affiliation[]
+     */
+    public static function affiliations(mixed $value, string $locale): array
+    {
+        if (!is_array($value) || !array_is_list($value)) {
+            throw ToolError::invalid('invalid_argument', '"affiliations" must be a list with one item per institution, e.g. [{"' . $locale . '": "Universitas Gadjah Mada"}].');
+        }
+        return array_map(function (mixed $item) use ($locale): Affiliation {
+            $names = array_filter(array_map(fn ($v) => is_scalar($v) ? trim((string) $v) : '', is_array($item) ? $item : [$locale => $item]), fn ($v) => $v !== '');
+            if (!isset($names[$locale])) {
+                throw ToolError::invalid('invalid_argument', "Each affiliation needs its name in the language of the submission ({$locale}).");
+            }
+            $affiliation = Repo::affiliation()->newDataObject();
+            foreach ($names as $loc => $name) {
+                $affiliation->setName($name, (string) $loc);
+            }
+            return $affiliation;
+        }, $value);
+    }
+
     public static function updateContributor(ToolContext $ctx, array $args): array
     {
         $context = $ctx->context();
@@ -256,19 +282,31 @@ class PublicationTools
         if (array_key_exists('includeInBrowse', $args)) {
             $params['includeInBrowse'] = $ctx->boolArg('includeInBrowse');
         }
-        if (!$params) {
+        $affiliations = array_key_exists('affiliations', $args) ? self::affiliations($args['affiliations'], (string) $submission->getData('locale')) : null;
+        if (!$params && $affiliations === null) {
             throw ToolError::invalid('nothing_to_change', 'Pass at least one field to change.');
         }
-        $errors = Repo::author()->validate($author, $params, $submission, $context);
+        $errors = $params ? Repo::author()->validate($author, $params, $submission, $context) : [];
+        foreach ($affiliations ?? [] as $affiliation) {
+            $affiliation->setAuthorId($author->getId());
+            $errors += Repo::affiliation()->validate(null, ['authorId' => $author->getId(), 'name' => $affiliation->getName()], $submission, $context);
+        }
         if ($errors) {
             throw ToolError::invalid('validation_failed', 'OJS refused the change: ' . WorkflowTools::flattenErrors($errors), $errors);
         }
         $changes = [];
+        if ($affiliations !== null) {
+            $names = fn (array $list): array => array_values(array_map(fn (Affiliation $a) => $a->getLocalizedName(), $list));
+            $changes['affiliations'] = ['before' => $names($author->getAffiliations()), 'after' => $names($affiliations)];
+        }
         foreach ($params as $field => $value) {
             $changes[$field] = ['before' => $author->getData($field), 'after' => $value];
         }
         if (!$ctx->confirmed()) {
             return $ctx->preview("Change contributor {$author->getFullName(false)} of submission {$submission->getId()}.", ['changes' => $changes]);
+        }
+        if ($affiliations !== null) {
+            $author->setAffiliations($affiliations);
         }
         Repo::author()->edit($author, $params);
         return ['applied' => true, 'contributorId' => $author->getId(), 'changed' => array_keys($changes)];

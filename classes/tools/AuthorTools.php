@@ -19,6 +19,7 @@
 
 namespace APP\plugins\generic\mcpOjs\classes\tools;
 
+use APP\author\Author;
 use APP\core\Application;
 use APP\facades\Repo;
 use APP\notification\NotificationManager;
@@ -124,6 +125,7 @@ class AuthorTools
                                 'familyName' => $multilingual,
                                 'email' => ['type' => 'string'],
                                 'country' => ['type' => 'string', 'description' => 'Two-letter code (ISO 3166-1), e.g. ID. Leave out if not known.'],
+                                'affiliations' => ['type' => 'array', 'items' => $multilingual, 'description' => 'Institutions, one item each, e.g. [{"en": "Universitas Gadjah Mada"}]. Left out, the active author gets the one of the account.'],
                                 'orcid' => ['type' => 'string'],
                                 'primaryContact' => ['type' => 'boolean'],
                             ],
@@ -530,7 +532,7 @@ class AuthorTools
             $primaryContactId = Repo::author()->add($author);
         } else {
             foreach ($contributors as $idx => $c) {
-                $author = Repo::author()->newDataObject($c['data'] + [
+                $author = self::newContributor($ctx, $c, $submission, [
                     'publicationId' => $publication->getId(),
                     'userGroupId' => $authorGroup->id,
                     'includeInBrowse' => true,
@@ -568,7 +570,7 @@ class AuthorTools
     /**
      * A contributor of author_create_submission, checked before anything is created.
      *
-     * @return array{data: array, primaryContact: bool}
+     * @return array{data: array, primaryContact: bool, own: bool}
      */
     protected static function contributorData(mixed $c, string $locale, User $user): array
     {
@@ -580,12 +582,14 @@ class AuthorTools
             throw ToolError::invalid('invalid_contributor', '"country" must be a two-letter code (ISO 3166-1), e.g. ID.');
         }
         $email = trim((string) $c['email']);
-        if ($country === '' && strcasecmp($email, (string) $user->getEmail()) === 0) {
+        $own = strcasecmp($email, (string) $user->getEmail()) === 0;
+        if ($country === '' && $own) {
             $country = (string) $user->getCountry();
         }
         $name = fn (mixed $value): array => is_array($value) ? $value : [$locale => (string) $value];
         return [
             'primaryContact' => !empty($c['primaryContact']),
+            'own' => $own,
             'data' => array_filter([
                 'givenName' => $name($c['givenName']),
                 'familyName' => isset($c['familyName']) ? $name($c['familyName']) : null,
@@ -594,8 +598,20 @@ class AuthorTools
                 // does: a guess would end up in the published metadata.
                 'country' => $country ?: null,
                 'orcid' => $c['orcid'] ?? null,
+                'affiliations' => isset($c['affiliations']) ? PublicationTools::affiliations($c['affiliations'], $locale) : null,
             ], fn ($v) => $v !== null),
         ];
+    }
+
+    /** The author object of a contributor; the submitter's affiliation comes from the account when not given. */
+    protected static function newContributor(ToolContext $ctx, array $contributor, Submission $submission, array $extra = []): Author
+    {
+        $author = Repo::author()->newDataObject($contributor['data'] + $extra);
+        if ($contributor['own'] && !isset($contributor['data']['affiliations'])) {
+            $affiliation = Repo::affiliation()->migrateUserAffiliation($ctx->session->user, $submission, $ctx->context());
+            $author->setAffiliations($affiliation ? [$affiliation] : null);
+        }
+        return $author;
     }
 
     protected static function newPublicationData(ToolContext $ctx, array $title, int $sectionId, string $locale): array
@@ -645,7 +661,7 @@ class AuthorTools
             'publications' => collect([$publication]),
         ]);
         $publication->setData('authors', collect($contributors
-            ? array_map(fn ($c) => Repo::author()->newDataObject($c['data']), $contributors)
+            ? array_map(fn ($c) => self::newContributor($ctx, $c, $submission), $contributors)
             : [Repo::author()->newAuthorFromUser($ctx->session->user, $submission, $context)]));
         $errors = Repo::submission()->validateSubmit($submission, $context);
         $required = DAORegistry::getDAO('GenreDAO')->getRequiredToSubmit($context->getId())->map(fn ($genre) => (int) $genre->getId())->all();
