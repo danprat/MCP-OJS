@@ -64,6 +64,5 @@ Bukti asli: lokasi arsip jurnal.
 
 ## Yang tidak dilakukan
 
-- **Mengubah atau menghapus isi log aktivitas.** Tidak ada tool-nya, dan tidak dibuat: log itu yang membuat seluruh riwayat bisa dipercaya. Kalau pengguna memintanya, jelaskan bahwa tanggal asli sudah bisa dicatat di data naskah dan log menjelaskan bedanya, lalu tawarkan laporan di atas.
 - **Membuat tanggal, ulasan, atau keterangan yang tidak ada.** Kalau prosesnya memang belum ditelaah, katakan, dan tawarkan menjalankan prosesnya sekarang.
 - **Menggeser tanggal supaya proses tampak lebih lama atau lebih rapi.**

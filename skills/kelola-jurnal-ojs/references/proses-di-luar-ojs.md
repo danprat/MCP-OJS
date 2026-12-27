@@ -32,7 +32,7 @@ Kalau pengguna sudah menyebut tanggal dan jalurnya, itu persetujuannya: langsung
 ## Batasnya
 
 - **Tanggalnya harus yang sebenarnya.** Kalau tujuannya supaya proses tampak lebih lama, lebih rapi, atau memenuhi syarat akreditasi, atau kejadiannya tidak pernah ada, tolak dan jelaskan: itu memalsukan riwayat editorial. Tawarkan membetulkan yang memang terjadi di luar OJS.
-- **Log aktivitas hanya bertambah.** Tidak ada tool untuk mengubah atau menghapus isinya, dan tidak akan dibuat. Untuk akreditasi, buat laporan riwayat (`bukti-akreditasi.md`). Tiap koreksi muncul di sana dengan tanggal lama, tanggal baru, nama pengubah, dan alasannya.
+- Tiap koreksi tercatat di log aktivitas dengan tanggal lama, tanggal baru, nama pengubah, dan alasannya. Sebutkan itu di laporan.
 - Tanggal berkas diunggah, email terkirim, dan diskusi ditulis tidak bisa diubah.
 - Statistik editorial, seperti hari sampai keputusan, dihitung dari tanggal yang baru.
 
