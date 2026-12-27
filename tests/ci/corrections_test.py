@@ -186,6 +186,23 @@ do('update_publication_metadata', submissionId=sid, title={'en': 'Corrected titl
 do('add_contributor', submissionId=sid, givenName={'en': 'Citra'}, familyName={'en': 'Terbit'}, email='citra@example.org', affiliations=[{'en': 'Universitas Dua'}])
 page = public(f'view/{sid}').decode()
 check('readers see the title, the new author and the institution', all(t in page for t in ('Corrected title', 'Citra Terbit', 'Universitas Dua')))
+
+# A DOI already deposited needs a new deposit after each of these
+settings = do('get_journal_settings', keys=['enableDois', 'doiPrefix'])
+do('update_journal_settings', enableDois=True, doiPrefix='10.12345')
+do('assign_dois', submissionIds=[sid])
+doi = lambda: next(i['publication']['status'] for i in do('list_dois', submissionIds=[sid])['items'])
+citra = next(a['contributorId'] for a in people() if a['fullName'] == 'Citra Terbit')
+for name, args in (('update_publication_metadata', {'pages': '1-10'}), ('update_contributor', {'contributorId': citra, 'country': 'ID'}),
+                   ('add_contributor', {'givenName': {'en': 'Dodi'}, 'email': 'dodi@example.org'}), ('remove_contributor', {'contributorId': citra})):
+    do('mark_dois', submissionIds=[sid], status='registered')
+    do(name, submissionId=sid, **args)
+    check(f'{name} makes the DOI stale', doi() == 'stale', doi())
+do('mark_dois', submissionIds=[sid], status='registered')
+do('update_galley', submissionId=sid, galleyId=new_pdf, label='Full text')
+check('a galley does not: the DOI says nothing of it', doi() == 'registered', doi())
+do('update_journal_settings', enableDois=bool(settings.get('enableDois')), doiPrefix=settings.get('doiPrefix') or '10.12345')
+
 r = call('author_update_metadata', 'author', submissionId=sid, title={'en': 'By the author'})
 check('an author still cannot change a published article', r['isError'] and 'By the author' not in public(f'view/{sid}').decode(), r['structuredContent'])
 
