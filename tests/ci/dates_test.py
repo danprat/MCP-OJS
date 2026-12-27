@@ -31,9 +31,20 @@ def token(*flags):
 
 T = token('noconfirm', 'impersonate')
 C = token('impersonate')
+calls = {}
 
 
 def call(name, who=None, credential=None, **args):
+    # A credential makes at most 120 tool calls per minute: go on with a new one before that.
+    global T, C
+    kind = 'C' if credential else 'T'
+    calls[kind] = calls.get(kind, 0) + 1
+    if calls[kind] % 100 == 0:
+        if credential:
+            C = token('impersonate')
+        else:
+            T = token('noconfirm', 'impersonate')
+    credential = C if credential else None
     body = {'jsonrpc': '2.0', 'id': 1, 'method': 'tools/call', 'params': {'name': name, 'arguments': {'journal': J, **({'actAs': who} if who else {}), **args}}}
     req = urllib.request.Request(f'{BASE}/index/api/v1/mcp', json.dumps(body).encode(),
                                  {'Content-Type': 'application/json', 'Accept': 'application/json', 'Authorization': 'Bearer ' + (credential or T)})
@@ -401,6 +412,20 @@ refused('invalid_date', 'create_email_log', submissionId=s2, subject='Subj', bod
 refused('invalid_argument', 'create_email_log', submissionId=s2, subject='Subj', body='Body', recipients='a@example.org', eventType=-1)
 refused('not_found', 'create_email_log', submissionId=s2, subject='Subj', body='Body', recipients='a@example.org', senderId=999999)
 refused('not_found', 'create_email_log', submissionId=s2, subject='Subj', body='Body', recipients='a@example.org', recipientUserIds=[999999])
+
+# Texts longer than the TEXT columns (65535 bytes, not characters) are refused, in the preview too
+too_long = 'x' * 65536
+email_args = {'subject': 'Subj', 'body': 'Body', 'recipients': 'a@example.org'}
+refused('invalid_argument', 'create_event_log', submissionId=s2, message=too_long)
+refused('invalid_argument', 'create_event_log', submissionId=s2, message='\u00e9' * 32768)
+for field in ('body', 'recipients', 'cc', 'bcc'):
+    refused('invalid_argument', 'create_email_log', submissionId=s2, **{**email_args, field: too_long})
+r_long = call('create_email_log', credential=C, submissionId=s2, **{**email_args, 'body': too_long})
+check('create_email_log refuses a body that is too long in the preview',
+      r_long['isError'] and '"body" is too long' in r_long['structuredContent'].get('message', ''), str(r_long)[:300])
+r_max = do('create_event_log', submissionId=other, message='x' * 65535)
+check('create_event_log stores a message of the maximum length', r_max.get('created') is True)
+do('delete_event_log', submissionId=other, logId=r_max['logId'])
 
 # Preview safety (nothing inserted into event_log or email_log)
 preview('create_event_log', submissionId=s2, message='Preview event note', dateLogged='2024-01-12 08:30:00')

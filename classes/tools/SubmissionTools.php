@@ -39,6 +39,9 @@ class SubmissionTools
 {
     public const MAX_COUNT = 100;
 
+    /** Size of a TEXT column in MySQL and MariaDB (message, body and addresses of the OJS logs), in bytes. */
+    private const MAX_LOG_TEXT_BYTES = 65535;
+
     /** Dashboard views an editor has (reviewer views left out). */
     public const VIEWS = [
         DashboardView::TYPE_ASSIGNED, DashboardView::TYPE_ACTIVE, DashboardView::TYPE_NEEDS_EDITOR,
@@ -755,10 +758,20 @@ class SubmissionTools
         return ['applied' => true, 'deleted' => true] + $plan;
     }
 
+    /** Refuse, already in the preview, a text the TEXT columns of the OJS log tables cannot hold. */
+    private static function requireFitsTextColumn(string $name, string $value): void
+    {
+        $bytes = strlen($value);
+        if ($bytes > self::MAX_LOG_TEXT_BYTES) {
+            throw ToolError::invalid('invalid_argument', "\"{$name}\" is too long: {$bytes} bytes, at most " . self::MAX_LOG_TEXT_BYTES . '.');
+        }
+    }
+
     public static function createEventLog(ToolContext $ctx, array $args): array
     {
         $submission = $ctx->submission();
         $message = trim($ctx->requireString('message'));
+        self::requireFitsTextColumn('message', $message);
         $dateLogged = (array_key_exists('dateLogged', $args) && $args['dateLogged'] !== null)
             ? DateHelper::normalize($args['dateLogged'], 'dateLogged', allowFuture: false)
             : Core::getCurrentDate();
@@ -832,6 +845,8 @@ class SubmissionTools
         $subject = trim($ctx->requireString('subject'));
         $body = trim($ctx->requireString('body'));
         $recipients = trim($ctx->requireString('recipients'));
+        self::requireFitsTextColumn('body', $body);
+        self::requireFitsTextColumn('recipients', $recipients);
 
         $senderId = $ctx->intArg('senderId');
         if ($senderId !== null) {
@@ -884,6 +899,7 @@ class SubmissionTools
             }
             $trimmedCc = trim($args['cc']);
             $cc = $trimmedCc !== '' ? $trimmedCc : null;
+            self::requireFitsTextColumn('cc', $trimmedCc);
         }
 
         $bcc = null;
@@ -893,6 +909,7 @@ class SubmissionTools
             }
             $trimmedBcc = trim($args['bcc']);
             $bcc = $trimmedBcc !== '' ? $trimmedBcc : null;
+            self::requireFitsTextColumn('bcc', $trimmedBcc);
         }
 
         $recipientUserIds = [];
