@@ -100,6 +100,17 @@ class SubmissionTools
                 self::checkRequirements(...),
             ),
             new ToolDefinition(
+                'delete_draft_submission',
+                'Delete draft submission',
+                'Delete for good a submission the author never submitted, with its files. Refused once it was submitted: those are declined (record_decision).',
+                'submissions',
+                ['properties' => ['submissionId' => $submissionId], 'required' => ['submissionId']],
+                ToolRegistry::MANAGERS,
+                self::deleteDraft(...),
+                write: true,
+                destructive: true,
+            ),
+            new ToolDefinition(
                 'get_submission_history',
                 'Activity log',
                 'The activity log of a submission (assignments, decisions, files, emails sent), newest first.',
@@ -338,6 +349,26 @@ class SubmissionTools
             $messages[] = is_string($message) ? strip_tags($message) : json_encode($message);
         });
         return ['submissionId' => $submission->getId(), 'complete' => !$errors, 'problems' => $errors, 'messages' => array_values(array_unique($messages))];
+    }
+
+    public static function deleteDraft(ToolContext $ctx, array $args): array
+    {
+        $submission = $ctx->submission();
+        if (!$submission->getData('submissionProgress')) {
+            throw ToolError::denied('already_submitted', 'This submission was submitted: it is not deleted through MCP. Use record_decision to decline it.');
+        }
+        $publication = $submission->getCurrentPublication();
+        $plan = [
+            'submissionId' => $submission->getId(),
+            'title' => Formatter::multilingual($publication?->getData('title')),
+            'authors' => $publication?->getShortAuthorString(),
+            'files' => Repo::submissionFile()->getCollector()->filterBySubmissionIds([$submission->getId()])->getCount(),
+        ];
+        if (!$ctx->confirmed()) {
+            return $ctx->preview("Delete draft {$submission->getId()} and its files for good.", $plan);
+        }
+        Repo::submission()->delete($submission);
+        return ['applied' => true, 'deleted' => $plan];
     }
 
     public static function getHistory(ToolContext $ctx, array $args): array

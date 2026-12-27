@@ -20,7 +20,7 @@ Kecocokan plagiarisme tidak bisa diperiksa dari sini. Katakan itu, jangan menyir
    - **Anda yang mencarikan**, juga kalau pengguna menambahkan "terus undang": ajukan 2–3 nama dengan alasan singkat, sebutkan mana yang paling Anda sarankan dan apa yang meragukan (minat tidak tercatat, sedang terlambat), lalu tunggu.
    - **Pengguna menyebut namanya**: langsung tugaskan.
 5. `assign_reviewer` untuk masing-masing. Tanpa tanggal, dipakai tenggat bawaan jurnal. `sendEmail: false` menugaskan tanpa email.
-6. Kalau pengguna bilang orangnya sudah setuju ("Bu Lina sudah mau"), terima juga atas namanya dengan `reviewer_respond_request` (`actAs`, `decision: "accept"`), supaya ia bisa langsung mengulas. Jangan mengisi `competingInterests` kecuali ia menyebutkannya.
+6. Kalau pengguna bilang orangnya sudah setuju ("Bu Lina sudah mau"), terima juga atas namanya dengan `reviewer_respond_request` (`actAs`, `decision: "accept"`), supaya ia bisa langsung mengulas. Templat undangan meminta orang menerima atau menolak, jadi ganti `message` dengan ucapan terima kasih yang memuat tenggat dan tautannya: `<p>Yth. {$recipientName},</p><p>Terima kasih sudah bersedia mengulas "{$submissionTitle}". Naskahnya ada di <a href="{$reviewAssignmentUrl}">halaman ini</a>, ditunggu paling lambat {$reviewDueDate}.</p>`. Jangan mengisi `competingInterests` kecuali ia menyebutkannya.
 
 Orangnya belum punya akun: lihat `peran-dan-akun.md`.
 
@@ -52,7 +52,9 @@ Lalu sebutkan di mana keduanya sepakat, di mana bertentangan, dan catatan khusus
 
 Kalau ulasan bertentangan, ikuti keberatan yang berdasar, bukan rata-ratanya. Kalau baru ada satu ulasan, tetap jalankan permintaannya dan sebutkan bahwa dasarnya baru satu.
 
-**Email keputusan.** Preview menampilkan langkah email (misalnya `notifyAuthors`, `notifyReviewers`) beserta isinya. Templat jurnal biasanya sudah memuat komentar untuk penulis. Ganti lewat `emails: {"notifyAuthors": {"subject": "...", "body": "<p>...</p>"}}` hanya kalau perlu, dan pastikan tidak ada nama reviewer atau komentar rahasia di dalamnya. Kalau `body` diganti, komentar untuk penulis dari templat ikut hilang, jadi masukkan lagi isinya. Untuk tidak mengirim, `{"send": false}` pada langkah yang boleh dilewati.
+**Email keputusan.** Preview menampilkan langkah email (misalnya `notifyAuthors`, `notifyReviewers`) beserta isinya. Templat jurnal biasanya sudah memuat komentar untuk penulis. Ganti lewat `emails: {"notifyAuthors": {"subject": "...", "body": "<p>...</p>"}}` kalau perlu, dan pastikan tidak ada nama reviewer atau komentar rahasia di dalamnya. Kalau `body` diganti, sertakan `{$allReviewerComments}` supaya komentar untuk penulis tetap ikut.
+
+**Bahasa email.** Templat OJS biasanya berbahasa Inggris. Kalau naskahnya berbahasa Indonesia, tulis `subject` dan `body` dalam bahasa Indonesia, baik untuk keputusan maupun undangan (`message`). Variabel yang bisa dipakai: `{$recipientName}`, `{$submissionTitle}`, `{$contextName}`, dan `{$authorSubmissionUrl}` untuk penulis. Kalau pengguna sudah punya templat sendiri dalam bahasa Indonesia, pakai itu. Untuk tidak mengirim, `{"send": false}` pada langkah yang boleh dilewati.
 
 **Berkas yang ikut.** Baca `promoteFiles` di preview. Setelah putaran tanpa revisi baru, `accept` tidak membawa berkas apa pun dan copyeditor mendapat tahap kosong. Preview memberi `warning` soal ini; ikuti langkah di bagian 6.
 
@@ -73,7 +75,7 @@ Kalau ulasan bertentangan, ikuti keberatan yang berdasar, bukan rata-ratanya. Ka
 
 Buka dulu PDF final dan cocokkan judul, penulis, dan jumlah halamannya dengan naskah di OJS, **sebelum** membuat edisi atau mengubah apa pun. Kalau tidak cocok, berhenti dan laporkan: pengguna meminta artikel yang benar.
 
-Setelah itu urutannya penting, karena versi yang sudah terbit tidak bisa diubah:
+Setelah itu urutannya penting, karena begitu terbit pembaca melihat apa adanya:
 
 1. **Tahap**: naskah harus di produksi (`send_to_production` kalau masih di penyuntingan).
 2. **Metadata** dengan `update_publication_metadata`: halaman, referensi (`citationsRaw`, satu per baris), abstrak dan kata kunci di semua bahasa jurnal, lisensi. Periksa nama, urutan, dan afiliasi penulis; afiliasi yang kosong diisi dengan `update_contributor`. Isi yang kosong boleh diambil dari PDF, tetapi judul, abstrak, atau penulis yang berbeda dari PDF dibiarkan seperti yang diserahkan dan dilaporkan, karena mana yang benar hanya penulis yang tahu.
@@ -90,5 +92,17 @@ Kalau `cannot_publish`, pesannya menyebut apa yang kurang. Perbaiki itu, jangan 
 
 ## 8. Setelah terbit
 
-- Salah ketik atau salah berkas: `create_publication_version`, perbaiki, lalu terbitkan versi itu. Versi lama tetap tercatat. `unpublish_publication` menarik artikel dari situs, jadi hanya untuk keadaan khusus.
-- Metadata berubah setelah DOI didaftarkan: DOI menjadi `stale` dan perlu `deposit_dois` lagi.
+Artikel yang sudah terbit tetap bisa diubah, dan pembaca langsung melihatnya. Pilih menurut jenis kesalahannya:
+
+| Keadaan | Cara |
+|---|---|
+| Salah unggah PDF, salah ketik, penulis atau afiliasi kurang, halaman salah | Ubah langsung: `update_galley` untuk mengganti berkas, `update_publication_metadata`, `add_contributor`, `update_contributor` |
+| Isi ilmiahnya berubah: data, hasil, simpulan, atau pengguna minta ralat tercatat | `create_publication_version`, ubah versi barunya (`publicationId` dari hasilnya), lalu `publish_publication` versi itu. Versi lama tetap bisa dibuka |
+| Artikel tidak boleh terlihat dulu | `unpublish_publication`, betulkan, lalu `publish_publication` lagi |
+
+- **Mengganti PDF** berarti `update_galley` pada galley yang ada. `create_galley` menambah tombol PDF kedua di samping yang lama. Versi baru ikut menyalin galley lama, jadi di sana pun galley-nya diganti, bukan ditambah.
+- Cocokkan judul di PDF dengan artikelnya sebelum mengganti.
+- DOI yang sudah didaftarkan menjadi `stale` setelah metadata berubah dan perlu `deposit_dois` lagi.
+- Edisi salah volume, nomor, atau tahun: `update_issue`, juga untuk yang sudah terbit. Edisi kosong yang terlanjur dibuat: `delete_issue`.
+
+`update_galley`, `delete_galley`, `add_contributor`, `remove_contributor`, `update_issue`, dan `delete_issue` ada sejak MCP OJS 5.4.3.0, pada token yang dibuat sesudahnya. Kalau tidak ada, arahkan ke halaman web dan jangan memakai `create_galley` sebagai pengganti.

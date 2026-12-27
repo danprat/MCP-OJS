@@ -4,7 +4,7 @@
   OJS_MCP_URL=https://jurnal.example.org/index.php/index/api/v1/mcp OJS_MCP_TOKEN=... \\
   python3 kirim_berkas.py <tool> <berkas> --arg journal=JURNAL --arg submissionId=12 [--arg k=v ...] [--confirm]
 
-Tool: create_galley, upload_submission_file, author_upload_submission_file (draf), author_upload_revision,
+Tool: create_galley, update_galley (ganti berkas), upload_submission_file, author_upload_submission_file (draf), author_upload_revision,
 reviewer_upload_attachment.
 Tanpa --confirm tidak ada yang berubah: hasilnya preview, atau penolakan kalau tokennya tanpa konfirmasi.
 Token hanya dibaca dari environment, supaya tidak tercatat di riwayat perintah.
@@ -19,7 +19,7 @@ import sys
 import urllib.error
 import urllib.request
 
-TOOLS = ('create_galley', 'upload_submission_file', 'author_upload_submission_file', 'author_upload_revision', 'reviewer_upload_attachment')
+TOOLS = ('create_galley', 'update_galley', 'upload_submission_file', 'author_upload_submission_file', 'author_upload_revision', 'reviewer_upload_attachment')
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):

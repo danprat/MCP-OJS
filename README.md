@@ -4,13 +4,13 @@
 
 <p>
   <strong>Native Model Context Protocol (MCP) server plugin for Open Journal Systems (OJS) 3.5</strong><br />
-  Connect Claude Code, Codex, Cursor, VS Code, Gemini CLI, Claude Desktop, and any MCP client directly to your journal's full editorial, reviewer, and author workflows through <strong>127 tools</strong>.
+  Connect Claude Code, Codex, Cursor, VS Code, Gemini CLI, Claude Desktop, and any MCP client directly to your journal's full editorial, reviewer, and author workflows through <strong>135 tools</strong>.
 </p>
 
 <p>
   <a href="https://pkp.sfu.ca/ojs/"><img src="https://img.shields.io/badge/OJS-3.5.0.6%2B-brightgreen" alt="OJS 3.5.0.6+" /></a>
-  <a href="version.xml"><img src="https://img.shields.io/badge/version-5.4.2.1-blue" alt="Version 5.4.2.1" /></a>
-  <a href="#tool-reference"><img src="https://img.shields.io/badge/tools-127%20(82%20core%20%2B%2045%20bridges)-blueviolet" alt="127 Tools (82 core + 45 bridges)" /></a>
+  <a href="version.xml"><img src="https://img.shields.io/badge/version-5.4.3.0-blue" alt="Version 5.4.3.0" /></a>
+  <a href="#tool-reference"><img src="https://img.shields.io/badge/tools-135%20(90%20core%20%2B%2045%20bridges)-blueviolet" alt="135 Tools (90 core + 45 bridges)" /></a>
   <a href="https://modelcontextprotocol.io"><img src="https://img.shields.io/badge/MCP-2025--11--25-purple" alt="MCP 2025-11-25" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-lightgrey" alt="License GPL-3.0" /></a>
 </p>
@@ -38,7 +38,7 @@ MCP OJS embeds a stateless Streamable HTTP MCP server right inside OJS 3.5 — n
 
 | Capability | Details |
 | :--- | :--- |
-| **127 Tools Across 18 Categories** | **82 core tools** covering editorial triage (`get_my_tasks`), submissions, decisions, peer review, reviewer & author self-service, discussions, publishing, galleys, issues, DOIs, users, settings, payments, stats, and plugins — plus **45 bridge tools** across **27 OJSBR ecosystem plugins**. |
+| **135 Tools Across 18 Categories** | **90 core tools** covering editorial triage (`get_my_tasks`), submissions, decisions, peer review, reviewer & author self-service, discussions, publishing, galleys, issues, DOIs, users, settings, payments, stats, and plugins — plus **45 bridge tools** across **27 OJSBR ecosystem plugins**. |
 | **Zero OJS Core Modifications** | Delegates directly to OJS 3.5 repositories, forms, decision steps, policies, and mailers (`Repo::publication()->publish()`, `AddParticipantForm`, reviewer forms, etc.) so emails, activity logs, and notifications stay identical to the UI. |
 | **Per-Agent Scoped Credentials** | Issue as many named Bearer tokens (`ojsmcp_…`) as you need ("Codex – production", "Cloud – staging"). Each token is SHA-256 hashed at rest, scoped to specific journals and tools, and re-authorized live against OJS roles on every call. |
 | **Preview-Before-Write Safety** | Every mutating tool (`✎`) validates through OJS core and returns a preview first (including planned emails and file promotions). Changes apply only when re-invoked with `confirm=true`. |
@@ -52,7 +52,7 @@ MCP OJS embeds a stateless Streamable HTTP MCP server right inside OJS 3.5 — n
 
 | Application | Branch | Plugin Release | Tested On |
 | :--- | :--- | :--- | :--- |
-| OJS 3.5.x | [`stable-3_5_0`](../../tree/stable-3_5_0) *(default)* | `5.4.2.1` | OJS **3.5.0.6** (`pkp-lib 3_5_0-6`), PHP 8.2 / 8.3, MariaDB 11.4 / MySQL / PostgreSQL |
+| OJS 3.5.x | [`stable-3_5_0`](../../tree/stable-3_5_0) *(default)* | `5.4.3.0` | OJS **3.5.0.6** (`pkp-lib 3_5_0-6`), PHP 8.2 / 8.3, MariaDB 11.4 / MySQL / PostgreSQL |
 
 The first number of the version identifies the OJS line (`5.x` = OJS 3.5). OMP and OPS are not supported.
 
@@ -88,7 +88,7 @@ Choose one installation source:
   ```
 - **Package locally from source:**
   ```bash
-  git archive --format=tar.gz --prefix="mcpOjs/" -o mcpOjs-5.4.2.1.tar.gz HEAD
+  git archive --format=tar.gz --prefix="mcpOjs/" -o mcpOjs-5.4.3.0.tar.gz HEAD
   ```
 
 Then install it into OJS:
@@ -334,21 +334,21 @@ Legend: `✎` changes OJS (preview first, then `confirm=true`) · `⚠` sensitiv
 
 Output fields use stable English names (`submissionId`, `stage` as a word, multilingual fields as `{locale: value}` maps). Full parameter schemas and descriptions are exposed dynamically through `tools/list`.
 
-### Category Overview (127 Tools)
+### Category Overview (135 Tools)
 
 | Group | Categories | Tools |
 | :--- | :--- | :---: |
 | **Journal & Impersonation** | `journal` (2), `impersonation` (3) | **5** |
-| **Editorial Triage, Submissions & Workflow** | `submissions` (6), `workflow` (3) | **9** |
+| **Editorial Triage, Submissions & Workflow** | `submissions` (7), `workflow` (3) | **10** |
 | **Peer Review — Editorial Management** | `review` (9) | **9** |
 | **Reviewer & Author Workflows** | `reviewer` (6), `author` (8) | **14** |
-| **Discussions, Publications & Files** | `discussions` (5), `publication` (5), `files` (4) | **14** |
-| **Issues & DOIs** | `issues` (4), `dois` (4) | **8** |
+| **Discussions, Publications & Files** | `discussions` (5), `publication` (7), `files` (7) | **19** |
+| **Issues & DOIs** | `issues` (6), `dois` (4) | **10** |
 | **Users, Settings, Payments, Stats & Plugins** | `users` (8), `settings` (4), `payments` (4), `stats` (2), `plugins` (5) | **23** |
 | **OJSBR Ecosystem Plugin Bridges** | `ojsbr` (27 plugins) | **45** |
-| **Total** | **18 categories** | **127** |
+| **Total** | **18 categories** | **135** |
 
-### Core Tools (82)
+### Core Tools (90)
 
 <details>
 <summary><strong>Journal & Impersonation</strong> (5 tools)</summary>
@@ -364,7 +364,7 @@ Output fields use stable English names (`submissionId`, `stage` as a word, multi
 </details>
 
 <details>
-<summary><strong>Editorial Triage, Submissions & Workflow</strong> (9 tools)</summary>
+<summary><strong>Editorial Triage, Submissions & Workflow</strong> (10 tools)</summary>
 
 | Category | Tool | Flags | Description |
 | :--- | :--- | :---: | :--- |
@@ -373,6 +373,7 @@ Output fields use stable English names (`submissionId`, `stage` as a word, multi
 | submissions | `get_submission` |  | Editorial metadata of a submission: current version (title, abstract, keywords, authors, section, issue, license, DOI, galleys) and the list of its versions. |
 | submissions | `get_submission_workflow` |  | Where a submission is in the workflow: stage, status, review rounds, decisions taken, participants of each stage, the stages the account works on, and the decisions the account may record now. |
 | submissions | `check_submission_requirements` |  | Run the checks OJS makes when a submission is submitted (required metadata, languages, files, contributors), including those added by plugins such as requiredAuthorMetadata and requiredMultilingualMetadata, and list what is missing. Editors may be exempt from some plugin rules. |
+| submissions | `delete_draft_submission` | ✎⚠ | Delete for good a submission the author never submitted. |
 | submissions | `get_submission_history` |  | The activity log of a submission (assignments, decisions, files, emails sent), newest first. |
 | workflow | `record_decision` | ✎⚠ | Record an editorial decision on a submission (send to review, request revisions, accept, decline, send to production, recommendations...). The decision must belong to the current stage; get_submission_workflow lists the ones the account may take now. Sends the decision emails of the journal unless skipped, and copies the selected files to the next stage. |
 | workflow | `assign_participant` | ✎ | Assign a user to a submission in a user group (editor, section editor, copyeditor, layout editor, proofreader...) or change the options of an existing assignment. The user must belong to the user group, and the group must take part in the stage. Optionally sends the user a message (opens a discussion). |
@@ -420,7 +421,7 @@ Output fields use stable English names (`submissionId`, `stage` as a word, multi
 </details>
 
 <details>
-<summary><strong>Discussions, Publications & Files</strong> (14 tools)</summary>
+<summary><strong>Discussions, Publications & Files</strong> (19 tools)</summary>
 
 | Category | Tool | Flags | Description |
 | :--- | :--- | :---: | :--- |
@@ -429,8 +430,10 @@ Output fields use stable English names (`submissionId`, `stage` as a word, multi
 | discussions | `create_discussion` | ✎ | Start a discussion on a stage of a submission with participants of that stage (editors, authors, copyeditors...). Each participant is notified by email. |
 | discussions | `reply_discussion` | ✎ | Add a message to a discussion; the other participants are notified by email. Replying to a closed discussion reopens it. |
 | discussions | `set_discussion_status` | ✎ | Close or reopen a discussion. |
-| publication | `update_publication_metadata` | ✎ | Change the metadata of an unpublished version (title, abstract, keywords, section, pages, license, references...). A published version cannot be changed: create a new version first. |
-| publication | `update_contributor` | ✎ | Change a contributor (author) of an unpublished version: names, affiliations, email, country, URL, biography, competing interests, listing in browse. |
+| publication | `update_publication_metadata` | ✎ | Change the metadata of a version (title, abstract, keywords, section, pages, license, references...). Also of a published version, with a warning: readers see it at once and its DOI needs a new deposit. |
+| publication | `update_contributor` | ✎ | Change a contributor (author) of a version, also a published one: names, affiliations, email, country, URL, biography, competing interests, listing in browse. |
+| publication | `add_contributor` | ✎ | Add a co-author or other contributor to a version, also a published one, at a given place in the order of authors. |
+| publication | `remove_contributor` | ✎⚠ | Remove a contributor from a version, also a published one. |
 | publication | `publish_publication` | ✎⚠ | Publish a version, or schedule it in an unpublished issue. Pass issueId to assign the issue first. OJS checks its publishing requirements (issue, section, required metadata) and reports what is missing. |
 | publication | `unpublish_publication` | ✎⚠ | Take a published or scheduled version off the site (it returns to unpublished). |
 | publication | `create_publication_version` | ✎ | Create a new version of a published submission, to correct its metadata or files. The participants are notified. |
@@ -438,17 +441,22 @@ Output fields use stable English names (`submissionId`, `stage` as a word, multi
 | files | `get_submission_file` |  | Contents of a submission file: "text" extracts the text (PDF, Word, HTML, XML, plain text) with the parsers OJS uses for search; "file" returns the file itself (base64) up to the size limit. |
 | files | `upload_submission_file` | ✎ | Upload a file to a file stage of a submission (e.g. a copyedited version, a production-ready file, a file for review). Content in base64. |
 | files | `create_galley` | ✎ | Add a galley (PDF, HTML, XML...) to a version in production, with an uploaded file (base64) or a remote URL. |
+| files | `update_galley` | ✎ | Replace the file of a galley, or change its label or language, also in a published version, with a warning: readers get the new file at once. |
+| files | `delete_galley` | ✎⚠ | Delete a galley from one version. Other versions keep theirs. |
+| files | `delete_submission_file` | ✎⚠ | Delete a file uploaded by mistake, also from a draft. |
 
 </details>
 
 <details>
-<summary><strong>Issues & DOIs</strong> (8 tools)</summary>
+<summary><strong>Issues & DOIs</strong> (10 tools)</summary>
 
 | Category | Tool | Flags | Description |
 | :--- | :--- | :---: | :--- |
 | issues | `list_issues` |  | Issues of the journal (published, future or both), newest first, with volume, number, year, title and dates. |
 | issues | `get_issue` |  | An issue with its table of contents: sections and, in each, the articles (submission ID, title, authors, pages, status). |
 | issues | `create_issue` | ✎ | Create a future (unpublished) issue. |
+| issues | `update_issue` | ✎ | Change the volume, number, year, title, description or date of an issue. |
+| issues | `delete_issue` | ✎⚠ | Delete a future issue created by mistake. Refused when published or not empty. |
 | issues | `publish_issue` | ✎⚠ | Publish a future issue: it becomes the current issue and every article scheduled in it goes online. Readers are not notified by this tool. |
 | dois | `list_dois` |  | DOIs of the articles of the journal with their deposit state (unregistered, submitted, registered, error, stale), the registration agency configured and the DOI prefix. Filter by state or submission. |
 | dois | `assign_dois` | ✎ | Create the DOIs of submissions (article, and galleys when enabled) with the journal's DOI prefix and suffix pattern. |
@@ -509,7 +517,7 @@ Output fields use stable English names (`submissionId`, `stage` as a word, multi
 | [crossrefConference](https://github.com/OJSBR/crossrefConference) | `conference_issue_event` | ✎ | read or set the event data of an issue deposited as proceedings (conferenceAcronym, conferenceNumber, conferenceTheme, and when the TIB conference plugin is off: conferenceDateBegin, conferenceDateEnd, conferencePlaceStreet, conferencePlaceCity, conferencePlaceCountry, conferenceOnline). |
 | [crossrefGalleyDoi](https://github.com/OJSBR/crossrefGalleyDoi) | `galley_doi_check` |  | for each galley of a submission, its DOI and whether it will be deposited as a component (or why not: no DOI, no title). |
 | [customMetadata](https://github.com/OJSBR/customMetadata) | `custom_metadata_get` |  | the extra metadata fields of the journal (key, label, type, multilingual, editors only) and, with submissionId, their values on a version. |
-| [customMetadata](https://github.com/OJSBR/customMetadata) | `custom_metadata_set` | ✎ | set extra metadata fields on an unpublished version (values: key => text, or key => {locale: text} for multilingual fields). |
+| [customMetadata](https://github.com/OJSBR/customMetadata) | `custom_metadata_set` | ✎ | set extra metadata fields on a version of the article (values: key => text, or key => {locale: text} for multilingual fields). |
 | [mostRead](https://github.com/OJSBR/mostRead) | `most_read_articles` |  | the most read articles of the journal in the block's period (file downloads), as the sidebar block lists them. "refresh" clears the block's cache first. |
 | [ojs-ojsbr-newsletter](https://github.com/OJSBR/ojs-ojsbr-newsletter) | `newsletter_list` |  | newsletters of the journal (draft, sending, done, cancelled) and their sends with counters (sent, failed, pending, unsubscribed). |
 | [ojs-ojsbr-newsletter](https://github.com/OJSBR/ojs-ojsbr-newsletter) | `newsletter_get` |  | a newsletter with its audience, filters, contents per language and sends. |
@@ -529,7 +537,7 @@ Output fields use stable English names (`submissionId`, `stage` as a word, multi
 | [ojsbrSubmissionDate](https://github.com/OJSBR/ojsbrSubmissionDate) | `set_submission_date` | ✎ | correct the date a submission was submitted (YYYY-MM-DD; the time is kept, future dates are refused; the change is logged). |
 | [ojsbrSubmissionQueueReport](https://github.com/OJSBR/ojsbrSubmissionQueueReport) | `queue_report_summary` |  | the totals of every dashboard list and of each main situation (which add up to the total), for the filters given. |
 | [ojsbrSubmissionQueueReport](https://github.com/OJSBR/ojsbrSubmissionQueueReport) | `queue_report_rows` |  | a page (30) of the report table: main situation, lists, stage, editors, current round with reviewers and deadlines, last decision, days without activity. |
-| [orcidManualEntry](https://github.com/OJSBR/orcidManualEntry) | `set_contributor_orcid` | ✎ | set the ORCID iD of a contributor of an unpublished version (checked with the ORCID checksum and saved as https://orcid.org/...). Not an authenticated ORCID. |
+| [orcidManualEntry](https://github.com/OJSBR/orcidManualEntry) | `set_contributor_orcid` | ✎ | set the ORCID iD of a contributor (checked with the ORCID checksum and saved as https://orcid.org/...). Not an authenticated ORCID. |
 | [pln](https://github.com/OJSBR/pln) | `preservation_status` |  | whether the journal can preserve its content in the PKP Preservation Network (terms agreed, network accepting, ISSN) and its deposits with state, dates and errors. |
 | [pln](https://github.com/OJSBR/pln) | `preservation_reset_deposit` | ✎ | queue a deposit to be packaged and sent again (as the reset button of the status page). |
 | [recommendByAuthor](https://github.com/OJSBR/recommendByAuthor) | `articles_by_same_author` |  | other published articles of the journal by the authors of an article (matched by normalised name or ORCID), as listed on the article page. |

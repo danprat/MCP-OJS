@@ -38,5 +38,9 @@ echo "::group::mcpOjs: get_my_tasks"
 OJS_BASE="${BASEURL:-http://localhost}/index.php" python3 "${PLUGIN_PATH}/tests/ci/tasks_test.py"
 echo "::endgroup::"
 
+echo "::group::mcpOjs: correcting mistakes"
+OJS_BASE="${BASEURL:-http://localhost}/index.php" python3 "${PLUGIN_PATH}/tests/ci/corrections_test.py"
+echo "::endgroup::"
+
 # The workflow checks for this file, so that a run that skipped the tests cannot pass.
 touch "${RUNNER_TEMP:-/tmp}/mcpojs-tests-done"

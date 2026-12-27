@@ -13,15 +13,18 @@ Penulis dan reviewer sudah menyetujui bantuan ini lewat email atau WhatsApp, jad
 
 **Memasukkan naskah untuk penulis** (semua langkah dengan `actAs`):
 
-1. `get_journal` untuk `sectionId`, lalu `author_create_submission` dengan `submit: false`. Isi `locale` sesuai bahasa naskahnya kalau ada di `submissionLocales`. Kalau tidak ada, pakai bahasa bawaan jurnal dan sebutkan bahwa bahasanya bisa diaktifkan (`pengaturan-dan-masalah.md`). Isi judul, abstrak, kata kunci, dan **semua** penulis sekarang, karena menambah penulis sesudahnya hanya bisa di web. Data penulis yang sudah ada bisa dibetulkan dengan `update_contributor` (tanpa `actAs`). Isi `affiliations` tiap penulis dari naskahnya, karena afiliasi tampil di artikel dan sering dinilai saat akreditasi. Negara atau afiliasi yang tidak diketahui jangan ditebak; kosongkan dan sebutkan di laporan.
+1. `get_journal` untuk `sectionId`, lalu `author_create_submission` dengan `submit: false`. Isi `locale` sesuai bahasa naskahnya kalau ada di `submissionLocales`. Kalau tidak ada, pakai bahasa bawaan jurnal dan sebutkan bahwa bahasanya bisa diaktifkan (`pengaturan-dan-masalah.md`). Isi judul, abstrak, kata kunci, dan **semua** penulis sekarang, supaya lengkap saat dikirim. Penulis yang kurang bisa ditambah kemudian dengan `add_contributor` dan dibetulkan dengan `update_contributor`, keduanya tanpa `actAs`. Isi `affiliations` tiap penulis dari naskahnya, karena afiliasi tampil di artikel dan sering dinilai saat akreditasi. Negara atau afiliasi yang tidak diketahui jangan ditebak; kosongkan dan sebutkan di laporan.
 2. Kirim berkasnya dengan `scripts/kirim_berkas.py author_upload_submission_file ... --arg actAs=USERNAME`.
+   Salah unggah: `delete_submission_file` (tanpa `actAs`) sebelum dikirim, karena semua berkas di draf ikut terkirim. Draf yang batal: `delete_draft_submission`.
 3. `author_submit_submission`. OJS memeriksa dulu dan menyebut yang kurang. Setelah terkirim, editor dan penulis menerima email.
 
 Kalau `contributors` tidak punya kolom `affiliations` (sebelum MCP OJS 5.4.2.1): untuk penulis tunggal jangan isi `contributors`, supaya OJS mengambil datanya dari akun. Untuk beberapa penulis, laporkan bahwa afiliasinya harus diisi di **Publication › Contributors**.
 
 Kedua tool terakhir ada sejak MCP OJS 5.4.2.0 dan hanya pada token yang dibuat sesudahnya. Kalau tidak ada, jangan membuat draf karena tidak bisa diselesaikan dari sini; minta naskahnya dikirim di web.
 
-**Memasukkan ulasan yang dikirim reviewer lewat email atau WhatsApp:** `reviewer_respond_request` (accept), lalu `reviewer_submit_review`. Pakai kata-kata reviewer apa adanya, dan pisahkan `commentsForAuthor` dari `commentsForEditor`. Bagian yang tidak jelas rahasia atau tidak, masukkan ke `commentsForEditor` dan sebutkan di laporan, karena yang sudah dibaca penulis tidak bisa ditarik. `saveDraft: true` menyimpannya tanpa mengirim.
+**Memasukkan ulasan yang dikirim reviewer lewat email atau WhatsApp:** `reviewer_respond_request` (accept), lalu `reviewer_submit_review`. Pakai kata-kata reviewer apa adanya, dan pisahkan `commentsForAuthor` dari `commentsForEditor`. Bagian yang tidak jelas rahasia atau tidak, masukkan ke `commentsForEditor` dan sebutkan di laporan, karena yang sudah dibaca penulis tidak bisa ditarik. `saveDraft: true` menyimpannya tanpa mengirim, dan sebaiknya dipakai kalau masih ada yang ditunggu, karena ulasan yang sudah dikirim tidak bisa diubah.
+
+**Berkas dari reviewer** terbaca penulis beserta namanya. Pada review tertutup, unggah dengan nama netral (`--nama catatan-reviewer.docx`), dan periksa dulu apakah nama reviewer ada di isi, komentar, atau properti berkasnya. Kalau ada, jangan dilampirkan untuk penulis: minta versi tanpa nama, atau pakai `viewable=false` supaya hanya editor yang melihat.
 
 ## Akun baru
 

@@ -572,7 +572,7 @@ class AuthorTools
      *
      * @return array{data: array, primaryContact: bool, own: bool}
      */
-    protected static function contributorData(mixed $c, string $locale, User $user): array
+    public static function contributorData(mixed $c, string $locale, ?User $user = null): array
     {
         if (!is_array($c) || empty($c['givenName']) || empty($c['email'])) {
             throw ToolError::invalid('invalid_contributor', 'Each contributor needs "givenName" and "email".');
@@ -582,7 +582,7 @@ class AuthorTools
             throw ToolError::invalid('invalid_contributor', '"country" must be a two-letter code (ISO 3166-1), e.g. ID.');
         }
         $email = trim((string) $c['email']);
-        $own = strcasecmp($email, (string) $user->getEmail()) === 0;
+        $own = $user !== null && strcasecmp($email, (string) $user->getEmail()) === 0;
         if ($country === '' && $own) {
             $country = (string) $user->getCountry();
         }
