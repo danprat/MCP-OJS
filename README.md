@@ -4,13 +4,13 @@
 
 <p>
   <strong>Native Model Context Protocol (MCP) server plugin for Open Journal Systems (OJS) 3.5</strong><br />
-  Connect Claude Code, Codex, Cursor, VS Code, Gemini CLI, Claude Desktop, and any MCP client directly to your journal's full editorial, reviewer, and author workflows through <strong>125 tools</strong>.
+  Connect Claude Code, Codex, Cursor, VS Code, Gemini CLI, Claude Desktop, and any MCP client directly to your journal's full editorial, reviewer, and author workflows through <strong>127 tools</strong>.
 </p>
 
 <p>
   <a href="https://pkp.sfu.ca/ojs/"><img src="https://img.shields.io/badge/OJS-3.5.0.6%2B-brightgreen" alt="OJS 3.5.0.6+" /></a>
-  <a href="version.xml"><img src="https://img.shields.io/badge/version-5.4.1.0-blue" alt="Version 5.4.1.0" /></a>
-  <a href="#tool-reference"><img src="https://img.shields.io/badge/tools-125%20(80%20core%20%2B%2045%20bridges)-blueviolet" alt="125 Tools (80 core + 45 bridges)" /></a>
+  <a href="version.xml"><img src="https://img.shields.io/badge/version-5.4.2.0-blue" alt="Version 5.4.2.0" /></a>
+  <a href="#tool-reference"><img src="https://img.shields.io/badge/tools-127%20(82%20core%20%2B%2045%20bridges)-blueviolet" alt="127 Tools (82 core + 45 bridges)" /></a>
   <a href="https://modelcontextprotocol.io"><img src="https://img.shields.io/badge/MCP-2025--11--25-purple" alt="MCP 2025-11-25" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-lightgrey" alt="License GPL-3.0" /></a>
 </p>
@@ -38,7 +38,7 @@ MCP OJS embeds a stateless Streamable HTTP MCP server right inside OJS 3.5 — n
 
 | Capability | Details |
 | :--- | :--- |
-| **125 Tools Across 18 Categories** | **80 core tools** covering editorial triage (`get_my_tasks`), submissions, decisions, peer review, reviewer & author self-service, discussions, publishing, galleys, issues, DOIs, users, settings, payments, stats, and plugins — plus **45 bridge tools** across **27 OJSBR ecosystem plugins**. |
+| **127 Tools Across 18 Categories** | **82 core tools** covering editorial triage (`get_my_tasks`), submissions, decisions, peer review, reviewer & author self-service, discussions, publishing, galleys, issues, DOIs, users, settings, payments, stats, and plugins — plus **45 bridge tools** across **27 OJSBR ecosystem plugins**. |
 | **Zero OJS Core Modifications** | Delegates directly to OJS 3.5 repositories, forms, decision steps, policies, and mailers (`Repo::publication()->publish()`, `AddParticipantForm`, reviewer forms, etc.) so emails, activity logs, and notifications stay identical to the UI. |
 | **Per-Agent Scoped Credentials** | Issue as many named Bearer tokens (`ojsmcp_…`) as you need ("Codex – production", "Cloud – staging"). Each token is SHA-256 hashed at rest, scoped to specific journals and tools, and re-authorized live against OJS roles on every call. |
 | **Preview-Before-Write Safety** | Every mutating tool (`✎`) validates through OJS core and returns a preview first (including planned emails and file promotions). Changes apply only when re-invoked with `confirm=true`. |
@@ -52,7 +52,7 @@ MCP OJS embeds a stateless Streamable HTTP MCP server right inside OJS 3.5 — n
 
 | Application | Branch | Plugin Release | Tested On |
 | :--- | :--- | :--- | :--- |
-| OJS 3.5.x | [`stable-3_5_0`](../../tree/stable-3_5_0) *(default)* | `5.4.1.0` | OJS **3.5.0.6** (`pkp-lib 3_5_0-6`), PHP 8.2 / 8.3, MariaDB 11.4 / MySQL / PostgreSQL |
+| OJS 3.5.x | [`stable-3_5_0`](../../tree/stable-3_5_0) *(default)* | `5.4.2.0` | OJS **3.5.0.6** (`pkp-lib 3_5_0-6`), PHP 8.2 / 8.3, MariaDB 11.4 / MySQL / PostgreSQL |
 
 The first number of the version identifies the OJS line (`5.x` = OJS 3.5). OMP and OPS are not supported.
 
@@ -88,7 +88,7 @@ Choose one installation source:
   ```
 - **Package locally from source:**
   ```bash
-  git archive --format=tar.gz --prefix="mcpOjs/" -o mcpOjs-5.4.1.0.tar.gz HEAD
+  git archive --format=tar.gz --prefix="mcpOjs/" -o mcpOjs-5.4.2.0.tar.gz HEAD
   ```
 
 Then install it into OJS:
@@ -226,6 +226,15 @@ SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1
 
 </details>
 
+### 4. Add the Journal Management Skill (optional)
+
+[`skills/kelola-jurnal-ojs`](skills/kelola-jurnal-ojs) is a Claude skill, written in Indonesian, for running a journal with these tools: daily check, screening, reviewers, decisions, publishing, DOIs and accounts. It adds what the tool descriptions do not say: the order of the work, when to stop and ask, and what must not reach authors or reviewers.
+
+- **Claude Code:** `cp -r skills/kelola-jurnal-ojs ~/.claude/skills/`
+- **Claude apps:** zip the folder `kelola-jurnal-ojs` and upload it where you manage your skills.
+
+Its script `scripts/kirim_berkas.py` uploads files without passing them through the conversation. It needs Python 3 and the environment variables `OJS_MCP_URL` and `OJS_MCP_TOKEN`. The skill is not part of the plugin package.
+
 ---
 
 ## Architecture & Protocol
@@ -325,21 +334,21 @@ Legend: `✎` changes OJS (preview first, then `confirm=true`) · `⚠` sensitiv
 
 Output fields use stable English names (`submissionId`, `stage` as a word, multilingual fields as `{locale: value}` maps). Full parameter schemas and descriptions are exposed dynamically through `tools/list`.
 
-### Category Overview (125 Tools)
+### Category Overview (127 Tools)
 
 | Group | Categories | Tools |
 | :--- | :--- | :---: |
 | **Journal & Impersonation** | `journal` (2), `impersonation` (3) | **5** |
 | **Editorial Triage, Submissions & Workflow** | `submissions` (6), `workflow` (3) | **9** |
 | **Peer Review — Editorial Management** | `review` (9) | **9** |
-| **Reviewer & Author Workflows** | `reviewer` (6), `author` (6) | **12** |
+| **Reviewer & Author Workflows** | `reviewer` (6), `author` (8) | **14** |
 | **Discussions, Publications & Files** | `discussions` (5), `publication` (5), `files` (4) | **14** |
 | **Issues & DOIs** | `issues` (4), `dois` (4) | **8** |
 | **Users, Settings, Payments, Stats & Plugins** | `users` (8), `settings` (4), `payments` (4), `stats` (2), `plugins` (5) | **23** |
 | **OJSBR Ecosystem Plugin Bridges** | `ojsbr` (27 plugins) | **45** |
-| **Total** | **18 categories** | **125** |
+| **Total** | **18 categories** | **127** |
 
-### Core Tools (80)
+### Core Tools (82)
 
 <details>
 <summary><strong>Journal & Impersonation</strong> (5 tools)</summary>
@@ -378,7 +387,7 @@ Output fields use stable English names (`submissionId`, `stage` as a word, multi
 | :--- | :--- | :---: | :--- |
 | review | `list_reviews` |  | Review rounds of a submission and, in each, the reviewers with status, method, dates (assigned, response due, review due, completed), recommendation and whether the editor has confirmed the review. |
 | review | `get_review` |  | A review: recommendation, comments for author and editor, review form answers, competing interests and attached files. |
-| review | `search_reviewers` |  | Reviewers of the journal with their workload and history (active and completed reviews, declined, average days, last assignment, rating) and review interests. Excludes people already reviewing the submission when submissionId is given. |
+| review | `search_reviewers` |  | Reviewers of the journal with their workload and history (active, overdue and completed reviews, declined, average days, last assignment, rating) and review interests. Excludes people already reviewing the submission when submissionId is given. |
 | review | `assign_reviewer` | ✎ | Invite a reviewer to the current review round, with due dates, review method, the review files they may see and the request email (journal template unless replaced). |
 | review | `update_review_assignment` | ✎ | Change the due dates, review method, review form or visible files of a review assignment (the reviewer is notified when dates or method change). |
 | review | `remind_reviewer` | ✎ | Send the reviewer a reminder (REVIEW_REMIND template unless replaced). |
@@ -389,7 +398,7 @@ Output fields use stable English names (`submissionId`, `stage` as a word, multi
 </details>
 
 <details>
-<summary><strong>Reviewer & Author Workflows</strong> (12 tools)</summary>
+<summary><strong>Reviewer & Author Workflows</strong> (14 tools)</summary>
 
 | Category | Tool | Flags | Description |
 | :--- | :--- | :---: | :--- |
@@ -402,6 +411,8 @@ Output fields use stable English names (`submissionId`, `stage` as a word, multi
 | author | `author_list_submissions` |  | List submissions where the active user is assigned as Author, including review round status and whether revisions are requested. |
 | author | `author_get_submission` |  | Author-safe view of a submission: metadata, versions, accessible files, and review rounds with viewable comments/form answers/attachments only (reviewer identity hidden unless open review). |
 | author | `author_create_submission` | ✎ | Create a new submission as the active author (with optional contributors and files) and submit it immediately or save as a draft. |
+| author | `author_upload_submission_file` | ✎ | Add a manuscript file to a draft (a submission not submitted yet). |
+| author | `author_submit_submission` | ✎ | Submit a draft, after the checks OJS makes; what is missing is listed instead. |
 | author | `author_upload_revision` | ✎ | Upload a revised manuscript file to the current review round requesting revisions, transition the round to Revisions Submitted, and update editor notifications. |
 | author | `author_get_file` |  | Extract text or download (base64) an author-accessible submission file, viewable review attachment, or discussion attachment. |
 | author | `author_update_metadata` | ✎ | Update metadata of an unpublished version when OJS permits the author to edit (draft or editor-granted metadata permission). |

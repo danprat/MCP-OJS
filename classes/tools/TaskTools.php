@@ -55,7 +55,7 @@ class TaskTools
         'discussions_to_answer' => ['Discussions of the account whose last message is from someone else.', ['get_discussion', 'reply_discussion']],
         'copyediting_assigned' => ['Submissions in copyediting assigned to the account.', ['list_submission_files', 'upload_submission_file']],
         'production_assigned' => ['Submissions in production assigned to the account.', ['list_submission_files', 'create_galley', 'publish_publication']],
-        'drafts_to_finish' => ['Submissions the author started and has not submitted.', ['author_get_submission', 'author_update_metadata']],
+        'drafts_to_finish' => ['Submissions the author started and has not submitted.', ['author_get_submission', 'author_update_metadata', 'author_upload_submission_file', 'author_submit_submission']],
     ];
 
     /** @return ToolDefinition[] */
@@ -364,7 +364,7 @@ class TaskTools
         return ($assignment->getDateConfirmed() ? $assignment->getDateDue() : $assignment->getDateResponseDue()) ?: null;
     }
 
-    protected static function isOverdue(ReviewAssignment $assignment): bool
+    public static function isOverdue(ReviewAssignment $assignment): bool
     {
         $due = self::dueDate($assignment);
         return $due !== null && !$assignment->getDateCompleted() && !$assignment->getDeclined() && !$assignment->getCancelled()
