@@ -25,13 +25,18 @@ use APP\plugins\generic\mcpOjs\classes\mcp\ToolDefinition;
 use APP\plugins\generic\mcpOjs\classes\mcp\ToolError;
 use APP\submission\Collector;
 use APP\submission\Submission;
+use PKP\core\Core;
+use PKP\core\PKPApplication;
 use PKP\db\DAORegistry;
+use PKP\log\event\PKPSubmissionEventLogEntry;
 use PKP\stageAssignment\StageAssignment;
 use PKP\submission\DashboardView;
 use PKP\submission\reviewRound\ReviewRoundDAO;
 
 class SubmissionTools
 {
+    /** Shortest reason for correct_submission_date. */
+    public const MIN_REASON = 15;
     public const MAX_COUNT = 100;
 
     /** Dashboard views an editor has (reviewer views left out). */
@@ -98,6 +103,21 @@ class SubmissionTools
                 ['properties' => ['submissionId' => $submissionId], 'required' => ['submissionId']],
                 ToolRegistry::EDITORS,
                 self::checkRequirements(...),
+            ),
+            new ToolDefinition(
+                'correct_submission_date',
+                'Correct submission date',
+                'Correct the date a submission was received, for one that reached the journal another way (email, messaging, a former system) and was entered in OJS later. Only with the real date of receipt: the activity log keeps the old date, the new one, who changed it and the reason, and nothing else in the log changes. The editorial statistics count from the new date.',
+                'submissions',
+                ['properties' => [
+                    'submissionId' => $submissionId,
+                    'date' => ['type' => 'string', 'description' => 'YYYY-MM-DD: the day the journal really received it.'],
+                    'reason' => ['type' => 'string', 'minLength' => self::MIN_REASON, 'description' => 'How it was received and what shows it, e.g. "Received by email from the author; entered in OJS on 25 December". In the words of the person who knows: ask when they did not say, never make one up. Kept in the activity log.'],
+                ], 'required' => ['submissionId', 'date', 'reason']],
+                ToolRegistry::MANAGERS,
+                self::correctDate(...),
+                write: true,
+                destructive: true,
             ),
             new ToolDefinition(
                 'delete_draft_submission',
@@ -349,6 +369,71 @@ class SubmissionTools
             $messages[] = is_string($message) ? strip_tags($message) : json_encode($message);
         });
         return ['submissionId' => $submission->getId(), 'complete' => !$errors, 'problems' => $errors, 'messages' => array_values(array_unique($messages))];
+    }
+
+    public static function correctDate(ToolContext $ctx, array $args): array
+    {
+        $submission = $ctx->submission();
+        $before = (string) $submission->getData('dateSubmitted');
+        if ($before === '' || $submission->getData('submissionProgress')) {
+            throw ToolError::invalid('not_submitted', 'The submission has not been submitted yet.');
+        }
+        $date = $ctx->requireString('date');
+        if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $date, $m) || !checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+            throw ToolError::invalid('invalid_date', '"date" must be a date YYYY-MM-DD.');
+        }
+        // One line without markup: it goes into the activity log.
+        $reason = trim(preg_replace('/\s+/u', ' ', str_replace(['<', '>'], '', strip_tags($ctx->requireString('reason')))));
+        if (mb_strlen($reason) < self::MIN_REASON) {
+            throw ToolError::invalid('reason_required', 'Say how the submission was received and what shows it: the reason stays in the activity log.');
+        }
+        $reason = mb_substr($reason, 0, 500);
+        if ($date === substr($before, 0, 10)) {
+            throw ToolError::invalid('nothing_to_change', 'The submission already has this date.');
+        }
+        $after = $date . ' ' . (substr($before, 11) ?: '00:00:00');
+        if ($after > Core::getCurrentDate()) {
+            throw ToolError::invalid('invalid_date', 'The date is in the future.');
+        }
+        $first = self::firstEditorialEvent($submission);
+        if ($first !== null && $date > substr($first, 0, 10)) {
+            throw ToolError::invalid('invalid_date', 'The submission was already in review or decided on ' . substr($first, 0, 10) . ': it cannot have been received later.');
+        }
+        $plan = [
+            'submissionId' => $submission->getId(),
+            'before' => $before,
+            'after' => $after,
+            'reason' => $reason,
+            'log' => 'The activity log keeps both dates, your name and the reason. Files, decisions and the rest of the log keep their own dates.',
+        ];
+        if (!$ctx->confirmed()) {
+            return $ctx->preview("Correct the submission date of submission {$submission->getId()} from " . substr($before, 0, 10) . " to {$date}.", $plan);
+        }
+        Repo::submission()->edit($submission, ['dateSubmitted' => $after]);
+        Repo::eventLog()->add(Repo::eventLog()->newDataObject([
+            'assocType' => PKPApplication::ASSOC_TYPE_SUBMISSION,
+            'assocId' => $submission->getId(),
+            'eventType' => PKPSubmissionEventLogEntry::SUBMISSION_LOG_METADATA_UPDATE,
+            'userId' => $ctx->session->user->getId(),
+            'message' => 'Submission date corrected from ' . substr($before, 0, 10) . " to {$date}. Reason: {$reason}",
+            'isTranslated' => true,
+            'dateLogged' => Core::getCurrentDate(),
+        ]));
+        return ['applied' => true] + $plan;
+    }
+
+    /** When the first review was assigned or the first decision taken. */
+    protected static function firstEditorialEvent(Submission $submission): ?string
+    {
+        $dates = [];
+        foreach (Repo::reviewAssignment()->getCollector()->filterBySubmissionIds([$submission->getId()])->getMany() as $assignment) {
+            $dates[] = (string) $assignment->getDateAssigned();
+        }
+        foreach (Repo::decision()->getCollector()->filterBySubmissionIds([$submission->getId()])->getMany() as $decision) {
+            $dates[] = (string) $decision->getData('dateDecided');
+        }
+        $dates = array_filter($dates);
+        return $dates ? min($dates) : null;
     }
 
     public static function deleteDraft(ToolContext $ctx, array $args): array

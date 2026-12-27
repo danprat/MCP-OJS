@@ -4,13 +4,13 @@
 
 <p>
   <strong>Native Model Context Protocol (MCP) server plugin for Open Journal Systems (OJS) 3.5</strong><br />
-  Connect Claude Code, Codex, Cursor, VS Code, Gemini CLI, Claude Desktop, and any MCP client directly to your journal's full editorial, reviewer, and author workflows through <strong>135 tools</strong>.
+  Connect Claude Code, Codex, Cursor, VS Code, Gemini CLI, Claude Desktop, and any MCP client directly to your journal's full editorial, reviewer, and author workflows through <strong>136 tools</strong>.
 </p>
 
 <p>
   <a href="https://pkp.sfu.ca/ojs/"><img src="https://img.shields.io/badge/OJS-3.5.0.6%2B-brightgreen" alt="OJS 3.5.0.6+" /></a>
-  <a href="version.xml"><img src="https://img.shields.io/badge/version-5.5.0.0-blue" alt="Version 5.5.0.0" /></a>
-  <a href="#tool-reference"><img src="https://img.shields.io/badge/tools-135%20(90%20core%20%2B%2045%20bridges)-blueviolet" alt="135 Tools (90 core + 45 bridges)" /></a>
+  <a href="version.xml"><img src="https://img.shields.io/badge/version-5.5.1.0-blue" alt="Version 5.5.1.0" /></a>
+  <a href="#tool-reference"><img src="https://img.shields.io/badge/tools-136%20(91%20core%20%2B%2045%20bridges)-blueviolet" alt="136 Tools (91 core + 45 bridges)" /></a>
   <a href="https://modelcontextprotocol.io"><img src="https://img.shields.io/badge/MCP-2025--11--25-purple" alt="MCP 2025-11-25" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-lightgrey" alt="License GPL-3.0" /></a>
 </p>
@@ -39,7 +39,7 @@ MCP OJS embeds a stateless Streamable HTTP MCP server right inside OJS 3.5 — n
 
 | Capability | Details |
 | :--- | :--- |
-| **135 Tools Across 18 Categories** | **90 core tools** covering editorial triage (`get_my_tasks`), submissions, decisions, peer review, reviewer & author self-service, discussions, publishing, galleys, issues, DOIs, users, settings, payments, stats, and plugins — plus **45 bridge tools** across **27 OJSBR ecosystem plugins**. |
+| **136 Tools Across 18 Categories** | **91 core tools** covering editorial triage (`get_my_tasks`), submissions, decisions, peer review, reviewer & author self-service, discussions, publishing, galleys, issues, DOIs, users, settings, payments, stats, and plugins — plus **45 bridge tools** across **27 OJSBR ecosystem plugins**. |
 | **Resources & Prompts** | Attach the files of submissions and the policies of a journal from the client's own menu, and start a decision letter or a reviewer invitation with a slash command. Same limits as the tools. |
 | **Zero OJS Core Modifications** | Delegates directly to OJS 3.5 repositories, forms, decision steps, policies, and mailers (`Repo::publication()->publish()`, `AddParticipantForm`, reviewer forms, etc.) so emails, activity logs, and notifications stay identical to the UI. |
 | **Per-Agent Scoped Credentials** | Issue as many named Bearer tokens (`ojsmcp_…`) as you need ("Codex – production", "Cloud – staging"). Each token is SHA-256 hashed at rest, scoped to specific journals and tools, and re-authorized live against OJS roles on every call. |
@@ -54,7 +54,7 @@ MCP OJS embeds a stateless Streamable HTTP MCP server right inside OJS 3.5 — n
 
 | Application | Branch | Plugin Release | Tested On |
 | :--- | :--- | :--- | :--- |
-| OJS 3.5.x | [`stable-3_5_0`](../../tree/stable-3_5_0) *(default)* | `5.5.0.0` | OJS **3.5.0.6** (`pkp-lib 3_5_0-6`), PHP 8.2 / 8.3, MariaDB 11.4 / MySQL / PostgreSQL |
+| OJS 3.5.x | [`stable-3_5_0`](../../tree/stable-3_5_0) *(default)* | `5.5.1.0` | OJS **3.5.0.6** (`pkp-lib 3_5_0-6`), PHP 8.2 / 8.3, MariaDB 11.4 / MySQL / PostgreSQL |
 
 The first number of the version identifies the OJS line (`5.x` = OJS 3.5). OMP and OPS are not supported.
 
@@ -90,7 +90,7 @@ Choose one installation source:
   ```
 - **Package locally from source:**
   ```bash
-  git archive --format=tar.gz --prefix="mcpOjs/" -o mcpOjs-5.5.0.0.tar.gz HEAD
+  git archive --format=tar.gz --prefix="mcpOjs/" -o mcpOjs-5.5.1.0.tar.gz HEAD
   ```
 
 Then install it into OJS:
@@ -377,21 +377,21 @@ Legend: `✎` changes OJS (preview first, then `confirm=true`) · `⚠` sensitiv
 
 Output fields use stable English names (`submissionId`, `stage` as a word, multilingual fields as `{locale: value}` maps). Full parameter schemas and descriptions are exposed dynamically through `tools/list`.
 
-### Category Overview (135 Tools)
+### Category Overview (136 Tools)
 
 | Group | Categories | Tools |
 | :--- | :--- | :---: |
 | **Journal & Impersonation** | `journal` (2), `impersonation` (3) | **5** |
-| **Editorial Triage, Submissions & Workflow** | `submissions` (7), `workflow` (3) | **10** |
+| **Editorial Triage, Submissions & Workflow** | `submissions` (8), `workflow` (3) | **11** |
 | **Peer Review — Editorial Management** | `review` (9) | **9** |
 | **Reviewer & Author Workflows** | `reviewer` (6), `author` (8) | **14** |
 | **Discussions, Publications & Files** | `discussions` (5), `publication` (7), `files` (7) | **19** |
 | **Issues & DOIs** | `issues` (6), `dois` (4) | **10** |
 | **Users, Settings, Payments, Stats & Plugins** | `users` (8), `settings` (4), `payments` (4), `stats` (2), `plugins` (5) | **23** |
 | **OJSBR Ecosystem Plugin Bridges** | `ojsbr` (27 plugins) | **45** |
-| **Total** | **18 categories** | **135** |
+| **Total** | **18 categories** | **136** |
 
-### Core Tools (90)
+### Core Tools (91)
 
 <details>
 <summary><strong>Journal & Impersonation</strong> (5 tools)</summary>
@@ -407,7 +407,7 @@ Output fields use stable English names (`submissionId`, `stage` as a word, multi
 </details>
 
 <details>
-<summary><strong>Editorial Triage, Submissions & Workflow</strong> (10 tools)</summary>
+<summary><strong>Editorial Triage, Submissions & Workflow</strong> (11 tools)</summary>
 
 | Category | Tool | Flags | Description |
 | :--- | :--- | :---: | :--- |
@@ -416,6 +416,7 @@ Output fields use stable English names (`submissionId`, `stage` as a word, multi
 | submissions | `get_submission` |  | Editorial metadata of a submission: current version (title, abstract, keywords, authors, section, issue, license, DOI, galleys) and the list of its versions. |
 | submissions | `get_submission_workflow` |  | Where a submission is in the workflow: stage, status, review rounds, decisions taken, participants of each stage, the stages the account works on, and the decisions the account may record now. |
 | submissions | `check_submission_requirements` |  | Run the checks OJS makes when a submission is submitted (required metadata, languages, files, contributors), including those added by plugins such as requiredAuthorMetadata and requiredMultilingualMetadata, and list what is missing. Editors may be exempt from some plugin rules. |
+| submissions | `correct_submission_date` | ✎⚠ | Correct the date a submission was received, for one that came by email or messaging and was entered later. Needs a reason. The activity log keeps both dates, who changed it and why; nothing else in the log changes. |
 | submissions | `delete_draft_submission` | ✎⚠ | Delete for good a submission the author never submitted. |
 | submissions | `get_submission_history` |  | The activity log of a submission (assignments, decisions, files, emails sent), newest first. |
 | workflow | `record_decision` | ✎⚠ | Record an editorial decision on a submission (send to review, request revisions, accept, decline, send to production, recommendations...). The decision must belong to the current stage; get_submission_workflow lists the ones the account may take now. Sends the decision emails of the journal unless skipped, and copies the selected files to the next stage. |

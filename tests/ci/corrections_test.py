@@ -206,5 +206,34 @@ do('update_journal_settings', enableDois=bool(settings.get('enableDois')), doiPr
 r = call('author_update_metadata', 'author', submissionId=sid, title={'en': 'By the author'})
 check('an author still cannot change a published article', r['isError'] and 'By the author' not in public(f'view/{sid}').decode(), r['structuredContent'])
 
+# The date of a submission that reached the journal another way
+# With credentials of its own: each one has 120 calls a minute.
+T = token('noconfirm', 'impersonate')
+C = token('impersonate')
+late = do('author_create_submission', 'author', submit=True, files=[{'fileName': 'm.txt', 'contentBase64': b64('x')}], **article)['submissionId']
+submitted = lambda: do('get_submission', submissionId=late)['dateSubmitted']
+history = lambda: do('get_submission_history', submissionId=late)['items']
+today, log = submitted(), history()
+why = {'submissionId': late, 'reason': 'Received by <b>email</b> from the author'}
+year = int(today[:4])
+refused('role_required', 'correct_submission_date', 'editor', date=f'{year - 1}-09-24', **why)
+refused('invalid_date', 'correct_submission_date', date='2025-02-30', **why)
+refused('invalid_date', 'correct_submission_date', date=f'{year + 1}-01-01', **why)
+refused('nothing_to_change', 'correct_submission_date', date=today[:10], **why)
+refused('reason_required', 'correct_submission_date', submissionId=late, date=f'{year - 1}-09-24', reason='<p></p> late')
+preview('correct_submission_date', date=f'{year - 1}-09-24', **why)
+check('none of these changed the date or the log', submitted() == today and history() == log, submitted())
+do('correct_submission_date', date=f'{year - 1}-09-24', **why)
+check('the date is the one of receipt, the time stays', submitted() == f'{year - 1}-09-24' + today[10:], submitted())
+new = [i for i in history() if i not in log]
+check('the log says from, to, who and why', len(new) == 1 and all(t in new[0]['message'] for t in (today[:10], f'{year - 1}-09-24', 'Received by email from the author')) and '<' not in new[0]['message'] and new[0]['user'], new)
+check('and keeps every entry it had', all(i in history() for i in log), history())
+do('record_decision', submissionId=late, decision='send_to_review')
+do('correct_submission_date', date=f'{year - 1}-10-01', **why)
+check('a second correction is logged too', sum('Submission date corrected' in i['message'] for i in history()) == 2)
+draft = do('author_create_submission', 'author', submit=False, **article)['submissionId']
+refused('not_submitted', 'correct_submission_date', submissionId=draft, date=f'{year - 1}-09-24', reason=why['reason'])
+do('delete_draft_submission', submissionId=draft)
+
 print(f'\n{passed} passed, {fails} failed')
 sys.exit(1 if fails else 0)

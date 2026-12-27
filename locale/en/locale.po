@@ -372,6 +372,12 @@ msgstr "Workflow state"
 msgid "plugins.generic.mcpOjs.tool.get_submission_workflow.description"
 msgstr "Stage, rounds, decisions taken, participants and the decisions available now."
 
+msgid "plugins.generic.mcpOjs.tool.correct_submission_date"
+msgstr "Correct submission date"
+
+msgid "plugins.generic.mcpOjs.tool.correct_submission_date.description"
+msgstr "Correct the date a submission was received. The activity log keeps both dates and the reason."
+
 msgid "plugins.generic.mcpOjs.tool.delete_draft_submission"
 msgstr "Delete draft submission"
 
