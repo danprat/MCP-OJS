@@ -9,7 +9,7 @@ Tools `author_*` dan `reviewer_*` bekerja atas nama akun yang bersangkutan. Toke
 
 Setelah `impersonation_expired`, tidak ada yang dijalankan. Panggil `logout_as` atau `login_as` lagi sebelum melanjutkan.
 
-Login As dipakai untuk membantu orang yang memintanya, misalnya penulis mengirim revisi lewat email dan editor memasukkannya. Semua tercatat di log audit. Jangan memakainya untuk membuat ulasan, persetujuan, atau pernyataan yang tidak pernah diberikan orangnya.
+Penulis dan reviewer sudah menyetujui bantuan ini lewat email atau WhatsApp, jadi langsung bertindak atas nama mereka begitu pengguna memintanya. Semua tercatat di log audit. Yang tidak boleh dikarang adalah isinya: ulasan, rekomendasi, atau pernyataan konflik kepentingan harus datang dari orangnya.
 
 **Memasukkan naskah untuk penulis** (semua langkah dengan `actAs`):
 
@@ -19,7 +19,7 @@ Login As dipakai untuk membantu orang yang memintanya, misalnya penulis mengirim
 
 Kedua tool terakhir ada sejak MCP OJS 5.4.2.0 dan hanya pada token yang dibuat sesudahnya. Kalau tidak ada, jangan membuat draf karena tidak bisa diselesaikan dari sini; minta naskahnya dikirim di web.
 
-**Memasukkan ulasan yang dikirim reviewer lewat email:** `reviewer_respond_request` (accept), lalu `reviewer_submit_review`. Pakai kata-kata reviewer apa adanya, dan pisahkan `commentsForAuthor` dari `commentsForEditor`. Kalau tidak jelas mana yang rahasia, tanyakan. `saveDraft: true` menyimpannya tanpa mengirim.
+**Memasukkan ulasan yang dikirim reviewer lewat email atau WhatsApp:** `reviewer_respond_request` (accept), lalu `reviewer_submit_review`. Pakai kata-kata reviewer apa adanya, dan pisahkan `commentsForAuthor` dari `commentsForEditor`. Bagian yang tidak jelas rahasia atau tidak, masukkan ke `commentsForEditor` dan sebutkan di laporan, karena yang sudah dibaca penulis tidak bisa ditarik. `saveDraft: true` menyimpannya tanpa mengirim.
 
 ## Akun baru
 
@@ -27,12 +27,12 @@ Cek dulu dengan `search_users`, supaya tidak ada akun ganda.
 
 | Keadaan | Tool |
 |---|---|
-| Orangnya belum tahu atau belum setuju | `invite_user`: ia menerima email dan membuat akunnya sendiri |
-| Sudah setuju, harus segera dipakai | `create_user`: langsung jadi, password dikirim ke emailnya |
-| Sudah setuju, jangan ada email | `create_user` dengan `sendEmail: false`; beri tahu pengguna bahwa orangnya membuat password lewat "Forgot your password?" |
+| Pengguna minta dibuatkan akun (anggap orangnya sudah setuju) | `create_user`: langsung jadi, password dikirim ke emailnya |
+| Pengguna minta **diundang**, atau orangnya belum setuju | `invite_user`: ia menerima email dan membuat akunnya sendiri. Kalau namanya usulan Anda, tunggu jawaban pengguna dulu |
+| Minta tanpa email | `create_user` dengan `sendEmail: false`; beri tahu pengguna bahwa orangnya membuat password lewat "Forgot your password?" |
 | Sudah punya akun di jurnal ini | `assign_user_roles` |
 
-- `userGroupIds` diambil dari `get_journal`. Untuk "editor", tanyakan yang mana kalau tidak jelas: **Section editor** menangani naskah yang ditugaskan kepadanya, sedangkan **Journal editor** punya akses penuh ke jurnal termasuk pengguna dan pengaturan.
+- `userGroupIds` diambil dari `get_journal`. Untuk "editor" tanpa keterangan, pakai **Section editor**, yang hanya menangani naskah yang ditugaskan kepadanya, lalu sebutkan pilihan itu. **Journal editor** punya akses penuh ke jurnal, termasuk pengguna dan pengaturan, jadi pakai hanya kalau diminta.
 - Agen tidak pernah menerima password. Kalau pengguna memintanya, jelaskan jalur "Forgot your password?".
 - `emailSent: false` tanpa diminta berarti server email gagal: akunnya ada, tetapi orangnya belum tahu.
 - Reviewer baru bisa langsung ditugaskan setelah `create_user`. Setelah `invite_user`, tunggu undangannya diterima.

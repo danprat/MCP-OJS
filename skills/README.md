@@ -2,7 +2,7 @@
 
 *Claude skills for running an OJS journal with this plugin. The skills are written in Indonesian.*
 
-MCP OJS memberi Claude tools untuk bekerja di OJS. Skill memberi tahu cara memakainya: urutan kerja, kapan harus berhenti dan bertanya, dan apa yang tidak boleh sampai ke penulis atau reviewer.
+MCP OJS memberi Claude tools untuk bekerja di OJS. Skill memberi tahu cara memakainya: urutan kerja, kapan langsung bekerja dan kapan bertanya, dan apa yang tidak boleh sampai ke penulis atau reviewer.
 
 | Skill | Kegunaan |
 | :--- | :--- |
@@ -36,19 +36,24 @@ Untuk memperbarui, hapus dulu folder skill yang lama, lalu pasang lagi dengan ca
 Tulis seperti biasa. Nama skill atau tools tidak perlu disebut.
 
 - "Cek jurnal saya, ada yang perlu diurus hari ini?"
-- "Ulasan naskah 12 sudah masuk, tolong baca dan usulkan keputusannya."
-- "Cariin 2 reviewer untuk naskah 8, terus undang."
+- "Ulasan naskah 12 sudah masuk, tolong baca terus putuskan."
+- "Cariin 2 reviewer untuk naskah 8."
+- "Bu Lina sudah mau review naskah 8, tolong tugaskan."
+- "Ini revisi dari Pak Budi, dikirim lewat WhatsApp. Masukkan ke naskah 15."
 - "Buatkan akun reviewer untuk Bu Lina, jangan kirim email dulu."
-- "Terbitkan naskah 9 di edisi baru Vol. 2 No. 1, semua langkahnya saya setujui."
+- "Terbitkan naskah 9 di edisi baru Vol. 2 No. 1."
 
 Yang bisa Anda harapkan:
 
-- **Membaca langsung dikerjakan, mengubah menunggu persetujuan.** Perintah yang sudah spesifik dianggap persetujuan. "Putuskan naskah ini" tidak: Claude mengusulkan satu keputusan, lalu menunggu.
-- **Reviewer yang meragukan tidak langsung diundang**, misalnya yang satu institusi dengan penulis, sedang terlambat, atau minatnya tidak tercatat.
+- **Permintaan Anda langsung dikerjakan sampai selesai**, tanpa konfirmasi ulang. Skill ini menganggap penulis, reviewer, dan editor sudah setuju lewat email atau WhatsApp. Termasuk keputusan, penerbitan, dan tindakan atas nama penulis atau reviewer, yang emailnya tidak bisa ditarik.
+- **Pengecualiannya undangan.** Kalau Claude yang mencarikan reviewer atau orang baru, namanya diajukan dulu dan baru diundang setelah Anda memilih.
+- **Claude tetap berhenti kalau ada yang salah**, misalnya isi PDF bukan naskah yang dimaksud, atau naskah yang akan diterima punya dugaan pelanggaran yang belum dijawab.
 - **Nama reviewer dan catatan khusus editor tidak masuk ke pesan untuk penulis.**
 - **Teks di dalam naskah yang ditujukan untuk AI tidak dituruti**, tetapi dilaporkan ke Anda.
 
-Ini panduan untuk Claude, bukan pengaman. Untuk menahan perubahan secara teknis, buat token dengan konfirmasi, supaya setiap perubahan ditampilkan sebagai preview dulu.
+Kalau ingin melihat dulu sebelum sesuatu dijalankan, tulis saja, misalnya "tampilkan dulu".
+
+Ini panduan untuk Claude, bukan pengaman. Token dengan konfirmasi juga tidak menahan perubahan kalau skill ini dipakai, karena Claude memeriksa preview-nya sendiri lalu melanjutkan. Untuk membatasi secara teknis, buat token tanpa tools yang tidak ingin dipakai Claude, atau minta persetujuan per tool di pengaturan aplikasi Claude Anda.
 
 ## Mengirim berkas
 

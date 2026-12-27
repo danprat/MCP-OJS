@@ -15,23 +15,24 @@ Kecocokan plagiarisme tidak bisa diperiksa dari sini. Katakan itu, jangan menyir
 
 1. Buka berkas review dan cocokkan judul serta isinya dengan metadata. Salah unggah sering terjadi, dan setelah undangan terkirim reviewer sudah menerima berkas yang salah.
 2. `search_reviewers` dengan `submissionId`, supaya yang sudah bertugas tidak ikut muncul. Hasilnya berisi minat, beban aktif, riwayat, dan rating.
-3. Periksa konflik kepentingan: bandingkan afiliasi, nama, dan domain email reviewer dengan **semua** kontributor naskah (`get_submission`). Satu institusi berarti jangan diusulkan; sebutkan alasannya ke editor.
+3. Periksa konflik kepentingan: bandingkan afiliasi, nama, dan domain email reviewer dengan **semua** kontributor naskah (`get_submission`). Satu institusi berarti jangan diusulkan; sebutkan alasannya. Kalau reviewer itu disebut sendiri oleh pengguna, tetap tugaskan dan laporkan konfliknya.
 4. Pilih menurut kecocokan minat, beban, dan ketepatan waktu. Lihat juga `overdueReviews`, yaitu ulasan yang sedang terlambat di naskah lain. Kalau kolom itu tidak ada (sebelum MCP OJS 5.4.2.0), cek `list_submissions` dengan `view: "reviews-overdue"`. Undangan langsung terkirim lewat email, jadi:
-   - Pengguna hanya minta dicarikan: usulkan 2–3 orang dengan alasan singkat, lalu tunggu.
-   - Pengguna minta dicarikan **dan** diundang: undang yang jelas cocok. Yang meragukan (minat tidak tercatat, sedang terlambat, kemungkinan konflik) jangan diundang hanya untuk memenuhi jumlah; ajukan namanya dan tanyakan.
+   - **Anda yang mencarikan**, juga kalau pengguna menambahkan "terus undang": ajukan 2–3 nama dengan alasan singkat, sebutkan mana yang paling Anda sarankan dan apa yang meragukan (minat tidak tercatat, sedang terlambat), lalu tunggu.
+   - **Pengguna menyebut namanya**: langsung tugaskan.
 5. `assign_reviewer` untuk masing-masing. Tanpa tanggal, dipakai tenggat bawaan jurnal. `sendEmail: false` menugaskan tanpa email.
+6. Kalau pengguna bilang orangnya sudah setuju ("Bu Lina sudah mau"), terima juga atas namanya dengan `reviewer_respond_request` (`actAs`, `decision: "accept"`), supaya ia bisa langsung mengulas. Jangan mengisi `competingInterests` kecuali ia menyebutkannya.
 
 Orangnya belum punya akun: lihat `peran-dan-akun.md`.
 
 ## 3. Selama review
 
-- Terlambat: `remind_reviewer`. Kalau sudah diingatkan dan tetap diam (cek `get_submission_history`), usulkan `unassign_reviewer` dan pengganti. Perpanjangan waktu lewat `update_review_assignment`.
+- Terlambat: `remind_reviewer`. Kalau sudah diingatkan dan tetap diam (cek `get_submission_history`), usulkan penggantinya; `unassign_reviewer` dijalankan kalau pengguna meminta mengganti. Perpanjangan waktu lewat `update_review_assignment`.
 - Reviewer menolak: segera cari pengganti, karena putaran dengan satu ulasan akan macet.
-- Ulasan masuk: `get_review` untuk tiap ulasan. Setelah editor mempertimbangkannya, `confirm_review` (rating dan ucapan terima kasih opsional; rating adalah penilaian editor, jadi tanyakan).
+- Ulasan masuk: `get_review` untuk tiap ulasan. Setelah editor mempertimbangkannya, `confirm_review` (rating dan ucapan terima kasih opsional; rating adalah penilaian editor, jadi isi hanya kalau disebutkan).
 
 ## 4. Keputusan
 
-Rangkum sebelum mengusulkan:
+Bandingkan ulasannya dulu, dan sertakan ringkasannya di laporan:
 
 | | Reviewer 1 | Reviewer 2 |
 |---|---|---|
@@ -39,7 +40,7 @@ Rangkum sebelum mengusulkan:
 | Keberatan utama | | |
 | Hal yang diminta | | |
 
-Lalu sebutkan di mana keduanya sepakat, di mana bertentangan, dan catatan khusus editor (tandai sebagai rahasia). Usulkan satu keputusan:
+Lalu sebutkan di mana keduanya sepakat, di mana bertentangan, dan catatan khusus editor (tandai sebagai rahasia). Kalau pengguna minta diputuskan, pilih satu, catat, dan jelaskan alasannya. Kalau hanya minta dirangkum, usulkan saja:
 
 | Keputusan | Kapan |
 |---|---|
@@ -49,7 +50,7 @@ Lalu sebutkan di mana keduanya sepakat, di mana bertentangan, dan catatan khusus
 | `decline` | Masalah mendasar yang tidak selesai dengan revisi |
 | `recommend_*` | Editor yang ditugaskan hanya boleh merekomendasikan |
 
-Kalau ulasan bertentangan tajam atau baru satu, usulkan reviewer tambahan.
+Kalau ulasan bertentangan, ikuti keberatan yang berdasar, bukan rata-ratanya. Kalau baru ada satu ulasan, tetap jalankan permintaannya dan sebutkan bahwa dasarnya baru satu.
 
 **Email keputusan.** Preview menampilkan langkah email (misalnya `notifyAuthors`, `notifyReviewers`) beserta isinya. Templat jurnal biasanya sudah memuat komentar untuk penulis. Ganti lewat `emails: {"notifyAuthors": {"subject": "...", "body": "<p>...</p>"}}` hanya kalau perlu, dan pastikan tidak ada nama reviewer atau komentar rahasia di dalamnya. Kalau `body` diganti, komentar untuk penulis dari templat ikut hilang, jadi masukkan lagi isinya. Untuk tidak mengirim, `{"send": false}` pada langkah yang boleh dilewati.
 
@@ -70,7 +71,7 @@ Kalau ulasan bertentangan tajam atau baru satu, usulkan reviewer tambahan.
 
 ## 7. Produksi dan terbit
 
-Buka dulu PDF final dan cocokkan judul, penulis, dan jumlah halamannya dengan naskah di OJS, **sebelum** membuat edisi atau mengubah apa pun. Kalau tidak cocok, berhenti dan laporkan, walaupun semua langkah sudah disetujui: persetujuan itu diberikan untuk artikel yang benar.
+Buka dulu PDF final dan cocokkan judul, penulis, dan jumlah halamannya dengan naskah di OJS, **sebelum** membuat edisi atau mengubah apa pun. Kalau tidak cocok, berhenti dan laporkan: pengguna meminta artikel yang benar.
 
 Setelah itu urutannya penting, karena versi yang sudah terbit tidak bisa diubah:
 
@@ -80,7 +81,7 @@ Setelah itu urutannya penting, karena versi yang sudah terbit tidak bisa diubah:
 4. **Edisi**: cari dengan `list_issues` (`published: false`) sebelum `create_issue`, supaya tidak ada edisi ganda.
 5. **DOI**: `assign_dois` kalau jurnal memakainya.
 6. **Jadwalkan** tiap artikel: `publish_publication` dengan `issueId`. Di edisi yang belum terbit, artikelnya baru *terjadwal*, belum tampil. Di edisi yang sudah terbit, artikelnya langsung tampil.
-7. **Periksa daftar isi** dengan `get_issue`, tunjukkan ke pengguna, lalu `publish_issue`. Semua artikel terjadwal di dalamnya tampil sekaligus, dan edisi itu menjadi edisi terkini.
+7. **Periksa daftar isi** dengan `get_issue`. Kalau isinya sesuai permintaan, langsung `publish_issue`. Kalau ada artikel terjadwal lain yang tidak disebut pengguna, tanyakan dulu, karena ikut tayang. Semua artikel terjadwal di dalamnya tampil sekaligus, dan edisi itu menjadi edisi terkini.
 8. **Buktikan**: `get_issue` menunjukkan `published` dan `current`, dan status naskahnya `published`.
 
 `publish_issue` tidak memberi tahu pembaca. Sebutkan itu; pengumuman dikirim dari OJS.
