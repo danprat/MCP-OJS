@@ -9,7 +9,7 @@
  * @class McpServer
  *
  * @brief JSON-RPC 2.0 for the Model Context Protocol: initialize, ping, tools/list and
- *  tools/call (plus empty resources and prompts). Stateless: every request carries the token and
+ *  tools/call, resources (Resources) and prompts (Prompts). Stateless: every request carries the token and
  *  is authorised on its own, so revocation, a disabled account or a lost role apply on the next
  *  request. Every tool call is written to the audit log, refused or failed ones included.
  */
@@ -316,9 +316,11 @@ class McpServer
                 'ping' => $this->result($id, new \stdClass()),
                 'tools/list' => $this->result($id, ['tools' => $this->listTools()]),
                 'tools/call' => $this->result($id, $this->callTool($params)),
-                'resources/list' => $this->result($id, ['resources' => []]),
-                'resources/templates/list' => $this->result($id, ['resourceTemplates' => []]),
-                'prompts/list' => $this->result($id, ['prompts' => []]),
+                'resources/list' => $this->result($id, $this->resources()->list(isset($params['cursor']) ? (string) $params['cursor'] : null)),
+                'resources/templates/list' => $this->result($id, ['resourceTemplates' => $this->resources()->templates()]),
+                'resources/read' => $this->result($id, $this->resources()->read(is_string($params['uri'] ?? null) ? $params['uri'] : '')),
+                'prompts/list' => $this->result($id, ['prompts' => (new Prompts($this->session))->list()]),
+                'prompts/get' => $this->result($id, (new Prompts($this->session))->get($params['name'] ?? null, $params['arguments'] ?? [])),
                 default => $this->error($id, self::METHOD_NOT_FOUND, "Method not found: {$method}"),
             };
         } catch (JsonRpcError $e) {
@@ -327,6 +329,11 @@ class McpServer
             error_log('mcpOjs: ' . $e);
             return $this->error($id, self::INTERNAL_ERROR, 'Internal error.');
         }
+    }
+
+    protected function resources(): Resources
+    {
+        return new Resources($this->session, $this->plugin, fn (string $name, array $args): array => $this->callTool(['name' => $name, 'arguments' => $args]));
     }
 
     protected function initialize(array $params): array
@@ -354,7 +361,11 @@ class McpServer
         }
         return [
             'protocolVersion' => in_array($requested, self::PROTOCOL_VERSIONS, true) ? $requested : self::PROTOCOL_VERSIONS[0],
-            'capabilities' => ['tools' => ['listChanged' => false]],
+            'capabilities' => [
+                'tools' => ['listChanged' => false],
+                'resources' => ['listChanged' => false, 'subscribe' => false],
+                'prompts' => ['listChanged' => false],
+            ],
             'serverInfo' => [
                 'name' => 'mcp-ojs',
                 'title' => 'MCP OJS',
