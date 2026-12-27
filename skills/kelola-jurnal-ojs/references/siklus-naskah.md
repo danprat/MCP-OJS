@@ -22,7 +22,7 @@ Kecocokan plagiarisme tidak bisa diperiksa dari sini. Katakan itu, jangan menyir
 5. `assign_reviewer` untuk masing-masing. Tanpa tanggal, dipakai tenggat bawaan jurnal. `sendEmail: false` menugaskan tanpa email.
 6. Kalau pengguna bilang orangnya sudah setuju ("Bu Lina sudah mau"), terima juga atas namanya dengan `reviewer_respond_request` (`actAs`, `decision: "accept"`), supaya ia bisa langsung mengulas. Templat undangan meminta orang menerima atau menolak, jadi ganti `message` dengan ucapan terima kasih yang memuat tenggat dan tautannya: `<p>Yth. {$recipientName},</p><p>Terima kasih sudah bersedia mengulas "{$submissionTitle}". Naskahnya ada di <a href="{$reviewAssignmentUrl}">halaman ini</a>, ditunggu paling lambat {$reviewDueDate}.</p>`. Jangan mengisi `competingInterests` kecuali ia menyebutkannya.
 
-Orangnya belum punya akun: lihat `peran-dan-akun.md`.
+Kalau tidak ada yang cocok di hasil itu, katakan begitu dan cari calon di luar: baca `calon-reviewer-luar.md`. Orangnya belum punya akun: lihat `peran-dan-akun.md`.
 
 ## 3. Selama review
 

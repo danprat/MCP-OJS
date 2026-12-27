@@ -1,6 +1,6 @@
 ---
 name: kelola-jurnal-ojs
-description: Mengelola jurnal ilmiah di Open Journal Systems (OJS) dari awal sampai akhir lewat server MCP OJS (tools seperti get_my_tasks, record_decision, assign_reviewer, publish_issue). Mencakup cek tugas harian, seleksi naskah masuk, mengundang dan mengingatkan reviewer, merangkum ulasan, keputusan editor, revisi, penyuntingan, galley, menerbitkan edisi, DOI, akun author/reviewer/editor, dan statistik. Gunakan skill ini setiap kali pengguna membicarakan jurnal OJS mereka, misalnya "cek jurnal saya", "ada naskah apa yang nunggu", "cari reviewer untuk naskah 12", "ulasannya sudah masuk, putuskan", "terbitkan edisi baru", "buat akun reviewer", "submission", "desk reject", atau "editorial workflow", walaupun mereka tidak menyebut OJS, MCP, atau nama tool-nya.
+description: Mengelola jurnal ilmiah di Open Journal Systems (OJS) dari awal sampai akhir lewat server MCP OJS (tools seperti get_my_tasks, record_decision, assign_reviewer, publish_issue). Mencakup cek tugas harian, seleksi naskah masuk, mencari reviewer (di jurnal maupun lewat OpenAlex/Crossref), mengundang dan mengingatkannya, merangkum ulasan, keputusan editor, revisi, penyuntingan, galley, menerbitkan edisi, DOI, akun author/reviewer/editor, dan statistik. Gunakan skill ini setiap kali pengguna membicarakan jurnal OJS mereka, misalnya "cek jurnal saya", "ada naskah apa yang nunggu", "cari reviewer untuk naskah 12", "ulasannya sudah masuk, putuskan", "terbitkan edisi baru", "buat akun reviewer", "submission", "desk reject", atau "editorial workflow", walaupun mereka tidak menyebut OJS, MCP, atau nama tool-nya.
 compatibility: Membutuhkan server MCP OJS (plugin mcpOjs untuk OJS 3.5) yang sudah terhubung. Skrip pengirim berkas membutuhkan Python 3 dan shell.
 ---
 
@@ -67,7 +67,7 @@ kirim → tugaskan editor → seleksi awal → review (1..n putaran) → penyunt
 | Tahap | Tujuan | Tools utama |
 |---|---|---|
 | submission | Punya editor, lolos seleksi | `assign_participant`, `check_submission_requirements`, `record_decision` |
-| review | Minimal 2 ulasan, lalu keputusan | `search_reviewers`, `assign_reviewer`, `get_review`, `confirm_review`, `record_decision` |
+| review | Minimal 2 ulasan, lalu keputusan | `search_reviewers` (di luar OJS: `scripts/cari_calon_reviewer.py`), `assign_reviewer`, `get_review`, `confirm_review`, `record_decision` |
 | copyediting | Naskah bersih | `upload_submission_file`, `create_discussion` |
 | production | Galley dan metadata lengkap | `create_galley`, `update_publication_metadata`, `publish_publication` |
 | terbit | Edisi tampil, DOI terdaftar | `publish_issue`, `assign_dois`, `deposit_dois` |
@@ -76,6 +76,7 @@ Baca berkas berikut sesuai kebutuhan, bukan semuanya sekaligus:
 
 - `references/siklus-naskah.md`: langkah rinci tiap tahap, pilihan keputusan, dan jebakannya. **Baca sebelum mengundang reviewer, mengambil keputusan, atau menerbitkan.**
 - `references/peran-dan-akun.md`: bertindak sebagai author/reviewer (Login As), membuat atau mengundang akun.
+- `references/calon-reviewer-luar.md`: mencari calon reviewer baru lewat OpenAlex atau Crossref kalau yang terdaftar tidak cukup.
 - `references/pengaturan-dan-masalah.md`: DOI, biaya, pengaturan jurnal, statistik, dan arti kode error.
 
 ## Berkas

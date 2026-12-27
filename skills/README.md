@@ -38,6 +38,7 @@ Tulis seperti biasa. Nama skill atau tools tidak perlu disebut.
 - "Cek jurnal saya, ada yang perlu diurus hari ini?"
 - "Ulasan naskah 12 sudah masuk, tolong baca terus putuskan."
 - "Cariin 2 reviewer untuk naskah 8."
+- "Reviewer yang ada nggak cocok, cari orang baru di OpenAlex."
 - "Bu Lina sudah mau review naskah 8, tolong tugaskan."
 - "Ini revisi dari Pak Budi, dikirim lewat WhatsApp. Masukkan ke naskah 15."
 - "Buatkan akun reviewer untuk Bu Lina, jangan kirim email dulu."
@@ -70,6 +71,16 @@ export OJS_MCP_TOKEN="token-anda"
 
 Tanpa skrip ini, Claude meminta Anda mengunggah berkas lewat halaman OJS, lalu melanjutkan dari sana.
 
+## Mencari reviewer baru
+
+Kalau reviewer yang terdaftar tidak cukup, [`cari_calon_reviewer.py`](kelola-jurnal-ojs/scripts/cari_calon_reviewer.py) mencari calon dari artikel yang sudah terbit di [OpenAlex](https://openalex.org) atau [Crossref](https://www.crossref.org).
+
+- Yang dikirim ke luar hanya topik umum, negara, dan nama atau ID calon. Judul, abstrak, dan penulis naskah tidak dikirim.
+- Penulis naskah, rekan satu institusi, dan orang yang pernah menulis bersama penulis dilewati.
+- Tidak ada email di kedua sumber itu. Claude mengajukan namanya, dan baru mengundang setelah Anda memilih.
+- Tanpa pendaftaran, jatah OpenAlex kecil. Untuk pemakaian rutin, buat API key gratis di openalex.org, lalu atur `export OPENALEX_API_KEY="..."` sebelum membuka Claude.
+- Aplikasinya harus bisa menjalankan Python dan membuka `api.openalex.org` atau `api.crossref.org`.
+
 ## Isi skill
 
 ```
@@ -78,9 +89,11 @@ kelola-jurnal-ojs/
 ├── references/
 │   ├── siklus-naskah.md             langkah tiap tahap, dari naskah masuk sampai terbit
 │   ├── peran-dan-akun.md            Login As, akun baru, naskah dan ulasan titipan
+│   ├── calon-reviewer-luar.md      mencari reviewer baru di OpenAlex dan Crossref
 │   └── pengaturan-dan-masalah.md    DOI, pengaturan, statistik, kode error
 └── scripts/
-    └── kirim_berkas.py              pengirim berkas
+    ├── kirim_berkas.py              pengirim berkas
+    └── cari_calon_reviewer.py       pencari calon reviewer
 ```
 
 Folder `skills/` tidak ikut ke paket plugin, karena dipakai di sisi Claude, bukan di server OJS.
