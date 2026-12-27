@@ -1,6 +1,6 @@
 ---
 name: kelola-jurnal-ojs
-description: Mengelola jurnal ilmiah di Open Journal Systems (OJS) dari awal sampai akhir lewat server MCP OJS (tools seperti get_my_tasks, record_decision, assign_reviewer, publish_issue). Mencakup cek tugas harian, seleksi naskah masuk, mencari reviewer (di jurnal maupun lewat OpenAlex/Crossref), mengundang dan mengingatkannya, merangkum ulasan, keputusan editor, revisi, penyuntingan, galley, menerbitkan edisi, DOI, akun author/reviewer/editor, dan statistik. Gunakan skill ini setiap kali pengguna membicarakan jurnal OJS mereka, misalnya "cek jurnal saya", "ada naskah apa yang nunggu", "cari reviewer untuk naskah 12", "ulasannya sudah masuk, putuskan", "terbitkan edisi baru", "buat akun reviewer", "betulkan tanggal submit", "submission", "desk reject", atau "editorial workflow", walaupun mereka tidak menyebut OJS, MCP, atau nama tool-nya.
+description: Mengelola jurnal ilmiah di Open Journal Systems (OJS) dari awal sampai akhir lewat server MCP OJS (tools seperti get_my_tasks, record_decision, assign_reviewer, publish_issue). Mencakup cek tugas harian, seleksi naskah masuk, mencari reviewer (di jurnal maupun lewat OpenAlex/Crossref), mengundang dan mengingatkannya, merangkum ulasan, keputusan editor, revisi, penyuntingan, galley, menerbitkan edisi, DOI, akun author/reviewer/editor, dan statistik. Gunakan skill ini setiap kali pengguna membicarakan jurnal OJS mereka, misalnya "cek jurnal saya", "ada naskah apa yang nunggu", "cari reviewer untuk naskah 12", "ulasannya sudah masuk, putuskan", "terbitkan edisi baru", "buat akun reviewer", "betulkan tanggal submit", "ulasannya kemarin lewat WA", "submission", "desk reject", atau "editorial workflow", walaupun mereka tidak menyebut OJS, MCP, atau nama tool-nya.
 compatibility: Membutuhkan server MCP OJS (plugin mcpOjs untuk OJS 3.5) yang sudah terhubung. Skrip pengirim berkas membutuhkan Python 3 dan shell.
 ---
 
@@ -25,8 +25,8 @@ Pengguna skill ini adalah pengelola jurnal. Sebelum meminta sesuatu, mereka suda
 | Mengirim naskah atau revisi, memasukkan ulasan, menerima tugas review, menugaskan editor, mengingatkan, memperpanjang tenggat, membuat akun, mengambil keputusan, menerbitkan, mendaftarkan DOI | Langsung kerjakan |
 | Menugaskan reviewer yang **disebut pengguna** ("tugaskan Andi") | Langsung kerjakan |
 | Reviewer yang **sudah menyatakan mau** ("Bu Lina udah oke lewat WA") | `assign_reviewer`, lalu langsung `reviewer_respond_request` (`actAs`, `decision: "accept"`), supaya ia tidak diminta menjawab lagi |
-| Membetulkan tanggal submit, **dengan** keterangan kapan dan lewat apa naskahnya diterima ("dikirim lewat WA 24 September") | `correct_submission_date`, langsung kerjakan |
-| Mengganti tanggal submit **tanpa** keterangan itu | Tanyakan sekali: diterima lewat apa, dan apa buktinya. Alasannya masuk log, jadi jangan mengarangnya |
+| Membetulkan tanggal submit, review, atau keputusan, **dengan** keterangan kapan dan lewat apa kejadiannya ("dikirim lewat WA 24 September") | `correct_date`, langsung kerjakan |
+| Mengganti tanggal **tanpa** keterangan itu | Tanyakan sekali: lewat apa, dan apa buktinya. Alasannya masuk log, jadi jangan mengarangnya |
 | **Mengundang orang yang belum setuju**: reviewer yang Anda carikan sendiri, atau `invite_user` untuk orang yang namanya Anda usulkan | Ajukan nama dan alasannya, tunggu jawaban pengguna, baru kirim |
 
 - **Undangan berbeda** karena orangnya belum pernah ditanya. Ini berlaku juga untuk "carikan 2 reviewer terus undang": pengguna belum tahu siapa yang akan dihubungi atas nama jurnalnya. Setelah pengguna memilih, kirim tanpa bertanya lagi. Setelah terkirim, tunggu orangnya menjawab sendiri; jangan menerima undangan itu atas namanya kecuali pengguna bilang ia sudah setuju.
@@ -78,6 +78,7 @@ Baca berkas berikut sesuai kebutuhan, bukan semuanya sekaligus:
 
 - `references/siklus-naskah.md`: langkah rinci tiap tahap, pilihan keputusan, dan jebakannya. **Baca sebelum mengundang reviewer, mengambil keputusan, atau menerbitkan.**
 - `references/peran-dan-akun.md`: bertindak sebagai author/reviewer (Login As), membuat atau mengundang akun.
+- `references/proses-di-luar-ojs.md`: naskah, ulasan, atau keputusan yang terjadi lewat email atau WA dan dimasukkan belakangan. **Baca sebelum mengubah tanggal.**
 - `references/calon-reviewer-luar.md`: mencari calon reviewer baru lewat OpenAlex atau Crossref kalau yang terdaftar tidak cukup.
 - `references/pengaturan-dan-masalah.md`: DOI, biaya, pengaturan jurnal, statistik, dan arti kode error.
 

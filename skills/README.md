@@ -41,6 +41,7 @@ Tulis seperti biasa. Nama skill atau tools tidak perlu disebut.
 - "Reviewer yang ada nggak cocok, cari orang baru di OpenAlex."
 - "Bu Lina sudah mau review naskah 8, tolong tugaskan."
 - "Ini revisi dari Pak Budi, dikirim lewat WhatsApp. Masukkan ke naskah 15."
+- "Naskah 15 sebenarnya diterima lewat WA 24 September, betulkan tanggalnya."
 - "Buatkan akun reviewer untuk Bu Lina, jangan kirim email dulu."
 - "Terbitkan naskah 9 di edisi baru Vol. 2 No. 1."
 
@@ -90,6 +91,7 @@ kelola-jurnal-ojs/
 ├── references/
 │   ├── siklus-naskah.md             langkah tiap tahap, dari naskah masuk sampai terbit
 │   ├── peran-dan-akun.md            Login As, akun baru, naskah dan ulasan titipan
+│   ├── proses-di-luar-ojs.md        kejadian lewat email atau WA, dan tanggal aslinya
 │   ├── calon-reviewer-luar.md      mencari reviewer baru di OpenAlex dan Crossref
 │   └── pengaturan-dan-masalah.md    DOI, pengaturan, statistik, kode error
 └── scripts/
