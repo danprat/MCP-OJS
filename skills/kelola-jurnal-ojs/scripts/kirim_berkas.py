@@ -74,7 +74,7 @@ def main():
     p.add_argument('berkas')
     p.add_argument('--arg', action='append', default=[], metavar='K=V', help='argumen tool, mis. submissionId=12')
     p.add_argument('--nama', help='nama berkas di OJS (bawaan: nama aslinya)')
-    p.add_argument('--confirm', action='store_true', help='jalankan, setelah preview disetujui')
+    p.add_argument('--confirm', action='store_true', help='jalankan; tanpa ini hanya preview')
     o = p.parse_args()
 
     url, token = os.environ.get('OJS_MCP_URL'), os.environ.get('OJS_MCP_TOKEN')
@@ -106,7 +106,7 @@ def main():
     preview = needs_confirm(url, token, o.tool)
     if not o.confirm and not preview:
         sys.exit('Token ini tanpa konfirmasi, jadi tidak ada preview. Belum ada yang dikirim. '
-                 'Minta persetujuan, lalu ulangi dengan --confirm.')
+                 'Pastikan berkas dan naskahnya benar, lalu ulangi dengan --confirm.')
     if o.confirm:
         args['confirm'] = True
 
@@ -116,7 +116,7 @@ def main():
     if result.get('isError'):
         sys.exit(1)
     if data.get('preview'):
-        print('PREVIEW: belum ada yang berubah. Tambahkan --confirm setelah disetujui.', file=sys.stderr)
+        print('PREVIEW: belum ada yang berubah. Tambahkan --confirm untuk menjalankan.', file=sys.stderr)
     elif data.get('applied') is not True:
         sys.exit('OJS tidak menyatakan berkas tersimpan. Periksa di OJS sebelum mengulang.')
 
