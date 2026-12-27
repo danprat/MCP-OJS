@@ -65,6 +65,7 @@ class McpAccessHandler extends Handler
             [Role::ROLE_ID_SITE_ADMIN, Role::ROLE_ID_MANAGER, Role::ROLE_ID_SUB_EDITOR, Role::ROLE_ID_ASSISTANT],
             ['index', 'create', 'revoke', 'removeJournal', 'saveSettings']
         );
+        $this->addRoleAssignment([Role::ROLE_ID_SITE_ADMIN], ['purgeAudit']);
     }
 
     /**
@@ -220,13 +221,7 @@ class McpAccessHandler extends Handler
 
         // Audit: administrators everything; managers their journal (and the credentials they see);
         // others only their own credentials.
-        $filters = [
-            'credentialId' => (string) $request->getUserVar('auditCredential'),
-            'result' => (string) $request->getUserVar('auditResult'),
-            'tool' => (string) $request->getUserVar('auditTool'),
-            'dateFrom' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->getUserVar('auditFrom')) ? (string) $request->getUserVar('auditFrom') : '',
-            'dateTo' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->getUserVar('auditTo')) ? (string) $request->getUserVar('auditTo') : '',
-        ];
+        $filters = $this->auditFilters($request);
         $auditPage = max(1, (int) $request->getUserVar('auditPage'));
         if ($admin) {
             $audit = $this->audit->getMany(null, [], $filters, ($auditPage - 1) * self::AUDIT_PAGE_SIZE, self::AUDIT_PAGE_SIZE);
@@ -275,6 +270,8 @@ class McpAccessHandler extends Handler
             'auditPage' => $auditPage,
             'auditPages' => max(1, (int) ceil($audit['total'] / self::AUDIT_PAGE_SIZE)),
             'auditFilters' => $filters,
+            'auditPurge' => $admin ? $this->audit->previewPurge($filters) : null,
+            'auditFiltered' => (bool) array_filter($filters, fn ($value) => $value !== ''),
             'auditCredentials' => array_map(fn ($r) => ['id' => $r['credential']->id, 'name' => $r['credential']->name], $rows),
             'toolGroups' => $toolGroups,
             'readOnlyTools' => ToolRegistry::readOnlyNames(),
@@ -437,5 +434,51 @@ class McpAccessHandler extends Handler
             $this->plugin->updateSetting(Application::SITE_CONTEXT_ID, 'maxFileMb', min(512, max(1, (int) $request->getUserVar('maxFileMb'))), 'int');
         }
         return $this->index($args, $request, ['tab' => 'settings', 'notice' => __('plugins.generic.mcpOjs.settingsSaved')]);
+    }
+
+    /** The filters of the audit tab; a date that is not one is ignored. */
+    protected function auditFilters(PKPRequest $request): array
+    {
+        return [
+            'credentialId' => (string) $request->getUserVar('auditCredential'),
+            'result' => (string) $request->getUserVar('auditResult'),
+            'tool' => (string) $request->getUserVar('auditTool'),
+            'dateFrom' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->getUserVar('auditFrom')) ? (string) $request->getUserVar('auditFrom') : '',
+            'dateTo' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->getUserVar('auditTo')) ? (string) $request->getUserVar('auditTo') : '',
+        ];
+    }
+
+    /**
+     * Delete the audit entries of the current filter (site administrators, every journal). Only
+     * here, never a tool: an agent must not be able to erase its own trail.
+     *
+     * @param array $args
+     * @param PKPRequest $request
+     */
+    public function purgeAudit($args, $request)
+    {
+        if (!$request->isPost() || !$request->checkCSRF()) {
+            return $this->index($args, $request, ['tab' => 'audit', 'error' => __('form.csrfInvalid')]);
+        }
+        $user = $request->getUser();
+        if (!$this->isSiteAdmin($user)) {
+            return $this->index($args, $request, ['tab' => 'audit', 'error' => __('plugins.generic.mcpOjs.audit.purge.notAllowed')]);
+        }
+        $filters = $this->auditFilters($request);
+        // An ignored date would widen the deletion.
+        if ($filters['dateFrom'] !== (string) $request->getUserVar('auditFrom') || $filters['dateTo'] !== (string) $request->getUserVar('auditTo')) {
+            return $this->index($args, $request, ['tab' => 'audit', 'error' => __('plugins.generic.mcpOjs.audit.purge.invalidDate')]);
+        }
+        try {
+            $deleted = $this->audit->purge($filters, (int) $request->getUserVar('purgeUpToId'), [
+                'actorId' => $user->getId(),
+                'ip' => $request->getRemoteAddr(),
+                'userAgent' => $request->getUserAgent(),
+            ]);
+        } catch (\Throwable $e) {
+            error_log('mcpOjs: could not delete audit entries: ' . $e->getMessage());
+            return $this->index($args, $request, ['tab' => 'audit', 'error' => __('plugins.generic.mcpOjs.audit.purge.failed')]);
+        }
+        return $this->index($args, $request, ['tab' => 'audit', 'notice' => __('plugins.generic.mcpOjs.audit.purge.done', ['total' => $deleted])]);
     }
 }

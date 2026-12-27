@@ -11,7 +11,7 @@ MCP OJS memberi Claude tools untuk bekerja di OJS. Skill memberi tahu cara memak
 ## Yang dibutuhkan
 
 - Plugin MCP OJS sudah terpasang dan tersambung ke Claude ([caranya](../README.md#quick-start)).
-- Versi 5.5.1.0 atau lebih baru, supaya naskah penulis bisa dimasukkan, kesalahan bisa dibetulkan (juga setelah terbit), serta tanggal alur naskah dan log aktivitas/email bisa dikoreksi. Bagian lain tetap jalan di versi sebelumnya.
+- Versi 5.5.1.0 atau lebih baru, supaya naskah penulis bisa dimasukkan, kesalahan bisa dibetulkan (juga setelah terbit), serta tanggal alur naskah dan log aktivitas/email bisa dikoreksi. Menghapus entri log aktivitas/email butuh 5.5.2.0. Bagian lain tetap jalan di versi sebelumnya.
 - Token yang dibuat setelah upgrade. Daftar tools sebuah token tetap sejak dibuat, jadi token lama tidak mendapat tools baru.
 
 ## Memasang

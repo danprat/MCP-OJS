@@ -28,7 +28,9 @@ use APP\submission\Submission;
 use Illuminate\Support\Facades\DB;
 use PKP\core\Core;
 use PKP\db\DAORegistry;
+use PKP\log\EmailLogEntry;
 use PKP\log\event\PKPSubmissionEventLogEntry;
+use PKP\log\SubmissionEmailLogEventType;
 use PKP\stageAssignment\StageAssignment;
 use PKP\submission\DashboardView;
 use PKP\submission\reviewRound\ReviewRoundDAO;
@@ -170,6 +172,34 @@ class SubmissionTools
                 ToolRegistry::MANAGERS,
                 self::updateEmailLogDate(...),
                 write: true,
+            ),
+            new ToolDefinition(
+                'delete_event_log',
+                'Delete activity log entry',
+                'Delete for good one activity log entry (event_log) of a submission (logId from get_submission_history). Only the log entry goes: the decision, file or assignment it tells about stays. The log is the evidence of the editorial process, so delete only the entries the person named (tests, duplicates, mistakes). Recorded in MCP audit log only, without the text of the entry. Manager-only.',
+                'submissions',
+                ['properties' => [
+                    'submissionId' => $submissionId,
+                    'logId' => ['type' => 'integer', 'description' => 'Activity log entry ID (from get_submission_history).'],
+                ], 'required' => ['submissionId', 'logId']],
+                ToolRegistry::MANAGERS,
+                self::deleteEventLog(...),
+                write: true,
+                destructive: true,
+            ),
+            new ToolDefinition(
+                'delete_email_log',
+                'Delete email log entry',
+                'Delete for good one sent email log entry (email_log) of a submission (logId from get_submission_history with includeEmails=true). It does not unsend the email. OJS shows authors their decision letters, and editors the decline message of a reviewer, from this log: deleting such an entry removes the letter from those pages (see warning in the result). Delete only the entries the person named. Recorded in MCP audit log only, without the text of the email. Manager-only.',
+                'submissions',
+                ['properties' => [
+                    'submissionId' => $submissionId,
+                    'logId' => ['type' => 'integer', 'description' => 'Email log entry ID (from get_submission_history with includeEmails=true).'],
+                ], 'required' => ['submissionId', 'logId']],
+                ToolRegistry::MANAGERS,
+                self::deleteEmailLog(...),
+                write: true,
+                destructive: true,
             ),
         ];
     }
@@ -618,5 +648,72 @@ class SubmissionTools
             ->update(['date_sent' => $after]);
 
         return ['applied' => true] + $plan + ['dateSent' => $after];
+    }
+
+    public static function deleteEventLog(ToolContext $ctx, array $args): array
+    {
+        $submission = $ctx->submission();
+        $logId = $ctx->requireInt('logId');
+        $entry = Repo::eventLog()->get($logId);
+        if (!$entry || (int) $entry->getAssocType() !== Application::ASSOC_TYPE_SUBMISSION || (int) $entry->getAssocId() !== $submission->getId()) {
+            throw ToolError::notFound('Activity log entry');
+        }
+
+        $userId = $entry->getUserId();
+        $plan = [
+            'submissionId' => $submission->getId(),
+            'logId' => $logId,
+            'dateLogged' => $entry->getDateLogged(),
+            'user' => $userId ? Repo::user()->get($userId, true)?->getFullName() : null,
+            'eventType' => $entry->getEventType(),
+            'message' => strip_tags((string) $entry->getTranslatedMessage()),
+        ];
+        if (!$ctx->confirmed()) {
+            return $ctx->preview("Delete for good activity log entry #{$logId} of submission {$submission->getId()}. This cannot be undone.", $plan);
+        }
+
+        Repo::eventLog()->delete($entry);
+
+        return ['applied' => true, 'deleted' => true] + $plan;
+    }
+
+    public static function deleteEmailLog(ToolContext $ctx, array $args): array
+    {
+        $submission = $ctx->submission();
+        $logId = $ctx->requireInt('logId');
+        $entry = EmailLogEntry::withAssocType(Application::ASSOC_TYPE_SUBMISSION)
+            ->withAssocId($submission->getId())
+            ->find($logId);
+        if (!$entry) {
+            throw ToolError::notFound('Email log entry');
+        }
+
+        $eventType = $entry->eventType !== null ? (int) $entry->eventType : null;
+        $plan = [
+            'submissionId' => $submission->getId(),
+            'logId' => $logId,
+            'dateSent' => $entry->dateSent,
+            'subject' => $entry->subject ?: null,
+            'recipients' => $entry->recipients ?: null,
+            'eventType' => $eventType,
+        ];
+        // The pages of OJS that read a letter from this log.
+        if (in_array($eventType, [
+            SubmissionEmailLogEventType::EDITOR_NOTIFY_AUTHOR->value,
+            SubmissionEmailLogEventType::COPYEDIT_NOTIFY_AUTHOR->value,
+            SubmissionEmailLogEventType::PROOFREAD_NOTIFY_AUTHOR->value,
+        ], true)) {
+            $plan['warning'] = 'This is a letter the author reads on their submission page; it disappears from there.';
+        } elseif ($eventType === SubmissionEmailLogEventType::REVIEW_DECLINE->value) {
+            $plan['warning'] = 'This is the message a reviewer declined with; it disappears from the review page.';
+        }
+        if (!$ctx->confirmed()) {
+            return $ctx->preview("Delete for good email log entry #{$logId} of submission {$submission->getId()}. This cannot be undone.", $plan);
+        }
+
+        // email_log_users goes with it (foreign key).
+        $entry->delete();
+
+        return ['applied' => true, 'deleted' => true] + $plan;
     }
 }

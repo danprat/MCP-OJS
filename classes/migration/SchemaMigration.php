@@ -109,7 +109,7 @@ class SchemaMigration extends Migration
                 $table->bigInteger('acting_user_id')->nullable()->comment('Effective user ID when acting via Login As.');
                 $table->bigInteger('actor_id')->nullable()->comment('Manager who changed a credential (credential events).');
                 $table->bigInteger('context_id')->nullable();
-                $table->string('event', 32)->comment('tool, auth, impersonation.start, impersonation.stop, credential.create, credential.revoke, credential.journal_removed');
+                $table->string('event', 32)->comment('tool, auth, impersonation.start, impersonation.stop, credential.create, credential.revoke, credential.journal_removed, audit.purge');
                 $table->string('tool', 64)->nullable();
                 $table->bigInteger('submission_id')->nullable();
                 $table->string('result', 16)->comment('success, preview, denied, error, invalid, unauthenticated, limited');
