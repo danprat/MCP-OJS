@@ -255,6 +255,30 @@ msgstr "Every tool call (refused and failed ones included), every refused authen
 msgid "plugins.generic.mcpOjs.audit.total"
 msgstr "{$total} entries"
 
+msgid "plugins.generic.mcpOjs.audit.purge"
+msgstr "Delete {$total} entries"
+
+msgid "plugins.generic.mcpOjs.audit.purge.help"
+msgstr "Deleting applies to the current filter, in every journal. Entries of the last 24 hours and the records of earlier deletions are kept, and each deletion is itself recorded."
+
+msgid "plugins.generic.mcpOjs.audit.purge.confirm"
+msgstr "Permanently delete the {$total} audit entries older than 24 hours that match the current filter? This cannot be undone."
+
+msgid "plugins.generic.mcpOjs.audit.purge.confirmAll"
+msgstr "No filter is set. Permanently delete ALL {$total} audit entries older than 24 hours, of every journal? This cannot be undone."
+
+msgid "plugins.generic.mcpOjs.audit.purge.done"
+msgstr "{$total} audit entries deleted."
+
+msgid "plugins.generic.mcpOjs.audit.purge.notAllowed"
+msgstr "Only site administrators can delete audit entries."
+
+msgid "plugins.generic.mcpOjs.audit.purge.invalidDate"
+msgstr "A date of the filter is not valid. Nothing was deleted."
+
+msgid "plugins.generic.mcpOjs.audit.purge.failed"
+msgstr "The audit entries could not be deleted. Nothing was changed; see the server error log."
+
 msgid "plugins.generic.mcpOjs.audit.by"
 msgstr "by {$name}"
 

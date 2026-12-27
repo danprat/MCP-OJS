@@ -9,7 +9,7 @@
 
 <p>
   <a href="https://pkp.sfu.ca/ojs/"><img src="https://img.shields.io/badge/OJS-3.5.0.6%2B-brightgreen" alt="OJS 3.5.0.6+" /></a>
-  <a href="version.xml"><img src="https://img.shields.io/badge/version-5.5.1.0-blue" alt="Version 5.5.1.0" /></a>
+  <a href="version.xml"><img src="https://img.shields.io/badge/version-5.5.2.0-blue" alt="Version 5.5.2.0" /></a>
   <a href="#tool-reference"><img src="https://img.shields.io/badge/tools-141%20(96%20core%20%2B%2045%20bridges)-blueviolet" alt="141 Tools (96 core + 45 bridges)" /></a>
   <a href="https://modelcontextprotocol.io"><img src="https://img.shields.io/badge/MCP-2025--11--25-purple" alt="MCP 2025-11-25" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-lightgrey" alt="License GPL-3.0" /></a>
@@ -54,7 +54,7 @@ MCP OJS embeds a stateless Streamable HTTP MCP server right inside OJS 3.5 — n
 
 | Application | Branch | Plugin Release | Tested On |
 | :--- | :--- | :--- | :--- |
-| OJS 3.5.x | [`stable-3_5_0`](../../tree/stable-3_5_0) *(default)* | `5.5.1.0` | OJS **3.5.0.6** (`pkp-lib 3_5_0-6`), PHP 8.2 / 8.3, MariaDB 11.4 / MySQL / PostgreSQL |
+| OJS 3.5.x | [`stable-3_5_0`](../../tree/stable-3_5_0) *(default)* | `5.5.2.0` | OJS **3.5.0.6** (`pkp-lib 3_5_0-6`), PHP 8.2 / 8.3, MariaDB 11.4 / MySQL / PostgreSQL |
 
 The first number of the version identifies the OJS line (`5.x` = OJS 3.5). OMP and OPS are not supported.
 
@@ -90,7 +90,7 @@ Choose one installation source:
   ```
 - **Package locally from source:**
   ```bash
-  git archive --format=tar.gz --prefix="mcpOjs/" -o mcpOjs-5.5.1.0.tar.gz HEAD
+  git archive --format=tar.gz --prefix="mcpOjs/" -o mcpOjs-5.5.2.0.tar.gz HEAD
   ```
 
 Then install it into OJS:
@@ -294,7 +294,7 @@ Manage credentials under **Settings › MCP OJS** (or *Credentials and audit* in
 
 | Role | Can View | Can Do |
 | :--- | :--- | :--- |
-| **Site administrator** | Every credential and all audit entries | Create (any journal with the plugin enabled), revoke any credential |
+| **Site administrator** | Every credential and all audit entries | Create (any journal with the plugin enabled), revoke any credential; delete audit entries |
 | **Journal manager** | Credentials containing their journal, their own credentials, and their journal's audit log | Create for journals they manage; revoke credentials whose journals they all manage; **remove their journal** from any credential |
 | **Section editor / assistant** | Their own credentials and audit entries | Create credentials for themselves — only if enabled by the journal in *Settings* |
 
@@ -347,6 +347,7 @@ Open **Settings › MCP OJS › Audit log** (filterable by credential, result, t
 - **Events logged:** Tool calls (`success`, `preview`, `denied`, `invalid`, `error`, `limited`), rejected authentication (`unauthenticated`: missing/invalid/revoked/expired token, disabled account), Login As transitions (`impersonation.start`, `impersonation.stop`), and credential lifecycle changes (created, revoked, journal removed).
 - **Recorded metadata:** Timestamp, credential, owner account, acting account (`acting_user_id`), acting manager (credential changes), journal, tool, submission ID, result, error code, IP, user agent, duration, and **identifiers/options only** (`journal`, `submissionId`, `decision`, `reviewAssignmentId`, `actAs`, `targetUserId`, `recommendation`, `saveDraft`, `confirm`, etc.).
 - **Never recorded:** Tokens, titles, abstracts, messages, review comments, decline reasons, email bodies, or file contents. Anything shaped like a token is redacted. Entries have no foreign keys and outlive revoked credentials, deleted users, and removed journals.
+- **Deleting entries:** Site administrators can delete the entries of the current filter, across every journal, after confirming the count. Entries of the last 24 hours are kept (the rate limit counts them), and each deletion is recorded as `audit.purge` (who, which filter, how many), an entry that cannot be deleted here. There is no MCP tool for this, so an agent cannot erase its own trail.
 - **Site-wide defaults:** **120 tool calls/minute** per credential and **20 MB** maximum file size read/uploaded by file tools (both configurable by site administrators in *Settings*).
 
 ---

@@ -189,6 +189,26 @@
 				<button type="submit" class="pkpButton">{translate key="plugins.generic.mcpOjs.filter"}</button>
 			</form>
 			<p>{translate key="plugins.generic.mcpOjs.audit.total" total=$auditTotal}</p>
+			{if $auditPurge}
+				{if $auditPurge.total}
+					{if $auditFiltered}
+						{capture assign=confirmPurge}{translate key="plugins.generic.mcpOjs.audit.purge.confirm" total=$auditPurge.total}{/capture}
+					{else}
+						{capture assign=confirmPurge}{translate key="plugins.generic.mcpOjs.audit.purge.confirmAll" total=$auditPurge.total}{/capture}
+					{/if}
+					<form method="post" action="{$pageUrl}/purgeAudit" data-mcp-ojs-confirm="{$confirmPurge|escape}">
+						<input type="hidden" name="csrfToken" value="{$csrfToken|escape}">
+						<input type="hidden" name="auditCredential" value="{$auditFilters.credentialId|escape}">
+						<input type="hidden" name="auditResult" value="{$auditFilters.result|escape}">
+						<input type="hidden" name="auditTool" value="{$auditFilters.tool|escape}">
+						<input type="hidden" name="auditFrom" value="{$auditFilters.dateFrom|escape}">
+						<input type="hidden" name="auditTo" value="{$auditFilters.dateTo|escape}">
+						<input type="hidden" name="purgeUpToId" value="{$auditPurge.upToId}">
+						<button type="submit" class="pkpButton pkpButton--isWarnable">{translate key="plugins.generic.mcpOjs.audit.purge" total=$auditPurge.total}</button>
+					</form>
+				{/if}
+				<p class="mcpOjs__muted">{translate key="plugins.generic.mcpOjs.audit.purge.help"}</p>
+			{/if}
 			{if $auditRows}
 			<div class="mcpOjs__tableWrap">
 			<table class="mcpOjs__table mcpOjs__table--audit">

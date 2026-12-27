@@ -15,6 +15,7 @@
 namespace APP\plugins\generic\mcpOjs\classes\security;
 
 use APP\plugins\generic\mcpOjs\classes\migration\SchemaMigration;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use PKP\core\Core;
 
@@ -35,6 +36,13 @@ class AuditLog
     public const EVENT_JOURNAL_REMOVED = 'credential.journal_removed';
     public const EVENT_IMPERSONATION_START = 'impersonation.start';
     public const EVENT_IMPERSONATION_STOP = 'impersonation.stop';
+    public const EVENT_PURGE = 'audit.purge';
+
+    /**
+     * Entries younger than this cannot be deleted. The rate limit counts the calls of the last
+     * minute in this table, so deleting them would reset it.
+     */
+    public const PURGE_MIN_AGE_SECONDS = 86400;
 
     /** Option names whose values may go into the details of an entry (identifiers and options). */
     public const DETAIL_KEYS = [
@@ -49,6 +57,7 @@ class AuditLog
         'dateLogged', 'dateSent', 'dateAssigned', 'dateNotified', 'dateConfirmed', 'dateCompleted',
         'dateConsidered', 'dateAcknowledged', 'dateReminded', 'dateRated', 'dateCancelled',
         'dateResponseDue', 'dateDue', 'syncLogs', 'logEvent', 'includeEmails',
+        'auditCredential', 'auditResult', 'auditTool', 'auditFrom', 'auditTo', 'deleted',
     ];
 
     /**
@@ -58,27 +67,33 @@ class AuditLog
     public function log(array $entry): void
     {
         try {
-            DB::table(SchemaMigration::TABLE_AUDIT)->insert([
-                'created_at' => Core::getCurrentDate(),
-                'credential_id' => $entry['credentialId'] ?? null,
-                'user_id' => $entry['userId'] ?? null,
-                'acting_user_id' => $entry['actingUserId'] ?? null,
-                'actor_id' => $entry['actorId'] ?? null,
-                'context_id' => $entry['contextId'] ?? null,
-                'event' => $entry['event'] ?? self::EVENT_TOOL,
-                'tool' => isset($entry['tool']) ? mb_substr((string) $entry['tool'], 0, 64) : null,
-                'submission_id' => $entry['submissionId'] ?? null,
-                'result' => $entry['result'],
-                'error_code' => isset($entry['errorCode']) ? mb_substr((string) $entry['errorCode'], 0, 64) : null,
-                'message' => isset($entry['message']) ? mb_substr(self::redact((string) $entry['message']), 0, 255) : null,
-                'details' => !empty($entry['details']) ? json_encode(self::safeDetails($entry['details']), JSON_UNESCAPED_UNICODE) : null,
-                'ip' => isset($entry['ip']) ? mb_substr((string) $entry['ip'], 0, 64) : null,
-                'user_agent' => isset($entry['userAgent']) ? mb_substr(self::redact((string) $entry['userAgent']), 0, 255) : null,
-                'duration_ms' => $entry['durationMs'] ?? null,
-            ]);
+            $this->write($entry);
         } catch (\Throwable $e) {
             error_log('mcpOjs: could not write the audit log: ' . $e->getMessage());
         }
+    }
+
+    /** Insert an entry; throws when the database refuses it. */
+    protected function write(array $entry): void
+    {
+        DB::table(SchemaMigration::TABLE_AUDIT)->insert([
+            'created_at' => Core::getCurrentDate(),
+            'credential_id' => $entry['credentialId'] ?? null,
+            'user_id' => $entry['userId'] ?? null,
+            'acting_user_id' => $entry['actingUserId'] ?? null,
+            'actor_id' => $entry['actorId'] ?? null,
+            'context_id' => $entry['contextId'] ?? null,
+            'event' => $entry['event'] ?? self::EVENT_TOOL,
+            'tool' => isset($entry['tool']) ? mb_substr((string) $entry['tool'], 0, 64) : null,
+            'submission_id' => $entry['submissionId'] ?? null,
+            'result' => $entry['result'],
+            'error_code' => isset($entry['errorCode']) ? mb_substr((string) $entry['errorCode'], 0, 64) : null,
+            'message' => isset($entry['message']) ? mb_substr(self::redact((string) $entry['message']), 0, 255) : null,
+            'details' => !empty($entry['details']) ? json_encode(self::safeDetails($entry['details']), JSON_UNESCAPED_UNICODE) : null,
+            'ip' => isset($entry['ip']) ? mb_substr((string) $entry['ip'], 0, 64) : null,
+            'user_agent' => isset($entry['userAgent']) ? mb_substr(self::redact((string) $entry['userAgent']), 0, 255) : null,
+            'duration_ms' => $entry['durationMs'] ?? null,
+        ]);
     }
 
     /** Keep only identifiers and options; scalar values, short strings, lists of integers. */
@@ -136,6 +151,14 @@ class AuditLog
                 }
             });
         }
+        $this->applyFilters($query, $filters);
+        $total = (clone $query)->count();
+        $items = $query->orderByDesc('audit_id')->offset($offset)->limit($count)->get()->all();
+        return ['items' => $items, 'total' => $total];
+    }
+
+    protected function applyFilters(Builder $query, array $filters): void
+    {
         foreach (['credential_id' => 'credentialId', 'result' => 'result', 'tool' => 'tool', 'event' => 'event', 'submission_id' => 'submissionId', 'context_id' => 'contextId'] as $column => $key) {
             if (isset($filters[$key]) && $filters[$key] !== '') {
                 $query->where($column, $filters[$key]);
@@ -150,8 +173,56 @@ class AuditLog
         if (!empty($filters['dateTo'])) {
             $query->where('created_at', '<=', $filters['dateTo'] . ' 23:59:59');
         }
-        $total = (clone $query)->count();
-        $items = $query->orderByDesc('audit_id')->offset($offset)->limit($count)->get()->all();
-        return ['items' => $items, 'total' => $total];
+    }
+
+    /** The entries of a filter that may be deleted: old enough, and never the record of a deletion. */
+    protected function purgeable(array $filters): Builder
+    {
+        $query = DB::table(SchemaMigration::TABLE_AUDIT)
+            ->where('created_at', '<', date('Y-m-d H:i:s', time() - self::PURGE_MIN_AGE_SECONDS))
+            ->where('event', '<>', self::EVENT_PURGE);
+        $this->applyFilters($query, $filters);
+        return $query;
+    }
+
+    /**
+     * What purge() would delete now, to show before asking for confirmation.
+     *
+     * @return array{total: int, upToId: int}
+     */
+    public function previewPurge(array $filters): array
+    {
+        $query = $this->purgeable($filters);
+        return ['total' => (clone $query)->count(), 'upToId' => (int) $query->max('audit_id')];
+    }
+
+    /**
+     * Delete the entries of a filter and record who did it, both or neither.
+     *
+     * @param int $upToId From previewPurge(): entries that became old enough after the person saw
+     *  the count are left alone.
+     * @param array $entry Who and from where (actorId, ip, userAgent), for the record of the deletion.
+     *
+     * @return int Entries deleted
+     */
+    public function purge(array $filters, int $upToId, array $entry): int
+    {
+        return DB::transaction(function () use ($filters, $upToId, $entry) {
+            $deleted = $this->purgeable($filters)->where('audit_id', '<=', $upToId)->delete();
+            if ($deleted) {
+                $this->write($entry + [
+                    'event' => self::EVENT_PURGE,
+                    'result' => self::RESULT_SUCCESS,
+                    'details' => ['deleted' => $deleted] + array_filter([
+                        'auditCredential' => $filters['credentialId'] ?? '',
+                        'auditResult' => $filters['result'] ?? '',
+                        'auditTool' => $filters['tool'] ?? '',
+                        'auditFrom' => $filters['dateFrom'] ?? '',
+                        'auditTo' => $filters['dateTo'] ?? '',
+                    ], fn ($value) => $value !== ''),
+                ]);
+            }
+            return $deleted;
+        });
     }
 }

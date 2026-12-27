@@ -8,13 +8,16 @@
  *
  * @class AuditLogTest
  *
- * @brief What goes into an audit entry: identifiers and options only, never tokens or content.
+ * @brief What goes into an audit entry: identifiers and options only, never tokens or content;
+ *  and which entries can be deleted.
  */
 
 namespace APP\plugins\generic\mcpOjs\tests;
 
+use APP\plugins\generic\mcpOjs\classes\migration\SchemaMigration;
 use APP\plugins\generic\mcpOjs\classes\security\AuditLog;
 use APP\plugins\generic\mcpOjs\classes\security\CredentialRepository;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PKP\tests\PKPTestCase;
 
@@ -116,5 +119,98 @@ class AuditLogTest extends PKPTestCase
             'logEvent' => false,
             'includeEmails' => true,
         ], $details);
+    }
+
+    /** Everything the test writes is rolled back, and only entries of this tool name are touched. */
+    protected const PURGE_TOOL = 'purge_test_tool';
+
+    protected function insertAged(int $ageSeconds, array $values = []): int
+    {
+        return DB::table(SchemaMigration::TABLE_AUDIT)->insertGetId($values + [
+            'created_at' => date('Y-m-d H:i:s', time() - $ageSeconds),
+            'credential_id' => 987654,
+            'event' => AuditLog::EVENT_TOOL,
+            'tool' => self::PURGE_TOOL,
+            'result' => AuditLog::RESULT_SUCCESS,
+        ], 'audit_id');
+    }
+
+    protected function remaining(array $ids): array
+    {
+        return DB::table(SchemaMigration::TABLE_AUDIT)->whereIn('audit_id', $ids)->orderBy('audit_id')->pluck('audit_id')->map(intval(...))->all();
+    }
+
+    protected function rolledBack(callable $test): void
+    {
+        DB::beginTransaction();
+        try {
+            $test(new AuditLog());
+        } finally {
+            DB::rollBack();
+        }
+    }
+
+    public function testPurgeDeletesOnlyOldEntriesOfTheFilterAndRecordsItself(): void
+    {
+        $this->rolledBack(function (AuditLog $audit) {
+            $day = AuditLog::PURGE_MIN_AGE_SECONDS;
+            $old = $this->insertAged($day + 60);
+            $error = $this->insertAged($day + 60, ['result' => AuditLog::RESULT_ERROR]);
+            $otherTool = $this->insertAged($day + 60, ['tool' => 'purge_test_other']);
+            $recent = $this->insertAged($day - 60);
+            $record = $this->insertAged($day * 30, ['event' => AuditLog::EVENT_PURGE]);
+            $filters = ['credentialId' => '987654', 'tool' => self::PURGE_TOOL, 'result' => AuditLog::RESULT_SUCCESS, 'dateFrom' => '', 'dateTo' => ''];
+
+            $preview = $audit->previewPurge($filters);
+            $this->assertSame(['total' => 1, 'upToId' => $old], $preview);
+            $this->assertSame(1, $audit->purge($filters, $preview['upToId'], ['actorId' => 1, 'ip' => '127.0.0.1']));
+            $this->assertSame([$error, $otherTool, $recent, $record], $this->remaining([$old, $error, $otherTool, $recent, $record]));
+
+            $entry = DB::table(SchemaMigration::TABLE_AUDIT)->orderByDesc('audit_id')->first();
+            $this->assertSame(AuditLog::EVENT_PURGE, $entry->event);
+            $this->assertSame(1, (int) $entry->actor_id);
+            $this->assertEquals(
+                ['deleted' => 1, 'auditCredential' => '987654', 'auditResult' => 'success', 'auditTool' => self::PURGE_TOOL],
+                json_decode($entry->details, true)
+            );
+            $this->assertNull($entry->tool, 'A deletion is not a tool call: it must not count for the rate limit.');
+        });
+    }
+
+    public function testPurgeWithoutFilterKeepsRecentEntriesAndEarlierRecords(): void
+    {
+        $this->rolledBack(function (AuditLog $audit) {
+            $old = $this->insertAged(AuditLog::PURGE_MIN_AGE_SECONDS * 2);
+            $record = $this->insertAged(AuditLog::PURGE_MIN_AGE_SECONDS * 2, ['event' => AuditLog::EVENT_PURGE, 'tool' => null]);
+            $recent = $this->insertAged(10);
+            $audit->purge([], $audit->previewPurge([])['upToId'], ['actorId' => 1]);
+            $this->assertSame([$record, $recent], $this->remaining([$old, $record, $recent]));
+        });
+    }
+
+    public function testPurgeStopsAtTheEntriesTheCountIncluded(): void
+    {
+        $this->rolledBack(function (AuditLog $audit) {
+            $filters = ['tool' => self::PURGE_TOOL];
+            $shown = $this->insertAged(AuditLog::PURGE_MIN_AGE_SECONDS + 60);
+            $upToId = $audit->previewPurge($filters)['upToId'];
+            $later = $this->insertAged(AuditLog::PURGE_MIN_AGE_SECONDS + 30);
+            $this->assertSame(1, $audit->purge($filters, $upToId, ['actorId' => 1]));
+            $this->assertSame([$later], $this->remaining([$shown, $later]));
+
+            // Nothing deleted: nothing recorded.
+            $last = DB::table(SchemaMigration::TABLE_AUDIT)->max('audit_id');
+            $this->assertSame(0, $audit->purge($filters, 0, ['actorId' => 1]));
+            $this->assertSame($last, DB::table(SchemaMigration::TABLE_AUDIT)->max('audit_id'));
+        });
+    }
+
+    public function testNoToolDeletesTheAuditLog(): void
+    {
+        $source = '';
+        foreach (glob(dirname(__DIR__) . '/classes/{tools,tools/bridges,mcp}/*.php', GLOB_BRACE) as $file) {
+            $source .= file_get_contents($file);
+        }
+        $this->assertStringNotContainsString('->purge(', $source);
     }
 }
