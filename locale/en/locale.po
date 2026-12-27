@@ -372,6 +372,12 @@ msgstr "Workflow state"
 msgid "plugins.generic.mcpOjs.tool.get_submission_workflow.description"
 msgstr "Stage, rounds, decisions taken, participants and the decisions available now."
 
+msgid "plugins.generic.mcpOjs.tool.delete_draft_submission"
+msgstr "Delete draft submission"
+
+msgid "plugins.generic.mcpOjs.tool.delete_draft_submission.description"
+msgstr "Delete for good a submission the author never submitted."
+
 msgid "plugins.generic.mcpOjs.tool.get_submission_history"
 msgstr "Activity log"
 
@@ -486,6 +492,18 @@ msgstr "Edit metadata"
 msgid "plugins.generic.mcpOjs.tool.update_publication_metadata.description"
 msgstr "Change title, abstract, keywords, section, pages, license, references."
 
+msgid "plugins.generic.mcpOjs.tool.add_contributor"
+msgstr "Add contributor"
+
+msgid "plugins.generic.mcpOjs.tool.add_contributor.description"
+msgstr "Add a co-author or other contributor to an article."
+
+msgid "plugins.generic.mcpOjs.tool.remove_contributor"
+msgstr "Remove contributor"
+
+msgid "plugins.generic.mcpOjs.tool.remove_contributor.description"
+msgstr "Remove a contributor from an article."
+
 msgid "plugins.generic.mcpOjs.tool.update_contributor"
 msgstr "Edit contributor"
 
@@ -528,6 +546,24 @@ msgstr "Upload file"
 msgid "plugins.generic.mcpOjs.tool.upload_submission_file.description"
 msgstr "Upload a file to a stage of a submission."
 
+msgid "plugins.generic.mcpOjs.tool.update_galley"
+msgstr "Change or replace galley"
+
+msgid "plugins.generic.mcpOjs.tool.update_galley.description"
+msgstr "Replace the file of a galley, or change its label or language."
+
+msgid "plugins.generic.mcpOjs.tool.delete_galley"
+msgstr "Delete galley"
+
+msgid "plugins.generic.mcpOjs.tool.delete_galley.description"
+msgstr "Delete a galley from one version of the article."
+
+msgid "plugins.generic.mcpOjs.tool.delete_submission_file"
+msgstr "Delete submission file"
+
+msgid "plugins.generic.mcpOjs.tool.delete_submission_file.description"
+msgstr "Delete a file uploaded by mistake."
+
 msgid "plugins.generic.mcpOjs.tool.create_galley"
 msgstr "Create galley"
 
@@ -545,6 +581,18 @@ msgstr "Issue contents"
 
 msgid "plugins.generic.mcpOjs.tool.get_issue.description"
 msgstr "Table of contents of an issue."
+
+msgid "plugins.generic.mcpOjs.tool.update_issue"
+msgstr "Change issue"
+
+msgid "plugins.generic.mcpOjs.tool.update_issue.description"
+msgstr "Change the volume, number, year, title or date of an issue."
+
+msgid "plugins.generic.mcpOjs.tool.delete_issue"
+msgstr "Delete issue"
+
+msgid "plugins.generic.mcpOjs.tool.delete_issue.description"
+msgstr "Delete an empty future issue."
 
 msgid "plugins.generic.mcpOjs.tool.create_issue"
 msgstr "Create issue"

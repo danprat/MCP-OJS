@@ -98,7 +98,7 @@ blobs = [c['resource']['blob'] for c in answer['result']['content'] if c['type']
 check('4b2: format=file sends the file once, as a resource', len(blobs) == 1 and json.dumps(answer).count(blobs[0]) == 1 and len(base64.b64decode(blobs[0])) == answer['result']['structuredContent']['size'], str(answer)[:400])
 step('reviewer_upload_attachment', {
     'reviewAssignmentId': raid,
-    'fileName': 'reviewer-notes.txt',
+    'fileName': 'annotated-notes.txt',
     'contentBase64': base64.b64encode(b'Annotated review notes').decode(),
     'viewable': True,
 })

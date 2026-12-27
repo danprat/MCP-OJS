@@ -76,6 +76,39 @@ class IssueTools
                 write: true,
             ),
             new ToolDefinition(
+                'update_issue',
+                'Change issue',
+                'Change the volume, number, year, title, description or date of an issue (only what is given). A published issue changes on the site at once.',
+                'issues',
+                ['properties' => [
+                    'issueId' => $issueId,
+                    'volume' => ['type' => 'integer'],
+                    'number' => ['type' => 'string'],
+                    'year' => ['type' => 'integer'],
+                    'title' => ['type' => 'object', 'additionalProperties' => ['type' => 'string'], 'description' => 'locale => title.'],
+                    'description' => ['type' => 'object', 'additionalProperties' => ['type' => 'string']],
+                    'showVolume' => ['type' => 'boolean'],
+                    'showNumber' => ['type' => 'boolean'],
+                    'showYear' => ['type' => 'boolean'],
+                    'showTitle' => ['type' => 'boolean'],
+                    'datePublished' => ['type' => 'string', 'description' => 'YYYY-MM-DD.'],
+                ], 'required' => ['issueId']],
+                ToolRegistry::MANAGERS,
+                self::updateIssue(...),
+                write: true,
+            ),
+            new ToolDefinition(
+                'delete_issue',
+                'Delete issue',
+                'Delete a future issue created by mistake. Refused for a published issue, or while articles are assigned to it.',
+                'issues',
+                ['properties' => ['issueId' => $issueId], 'required' => ['issueId']],
+                ToolRegistry::MANAGERS,
+                self::deleteIssue(...),
+                write: true,
+                destructive: true,
+            ),
+            new ToolDefinition(
                 'publish_issue',
                 'Publish issue',
                 'Publish a future issue: it becomes the current issue and every article scheduled in it goes online. Readers are not notified by this tool.',
@@ -197,6 +230,71 @@ class IssueTools
         }
         $issueId = Repo::issue()->add(Repo::issue()->newDataObject($data));
         return ['applied' => true] + self::issueSummary(Repo::issue()->get($issueId));
+    }
+
+    public static function updateIssue(ToolContext $ctx, array $args): array
+    {
+        $context = $ctx->context();
+        $issue = self::issue($ctx);
+        $data = [];
+        foreach (['volume' => 'int', 'number' => 'string', 'year' => 'int', 'datePublished' => 'string'] as $field => $type) {
+            if ($ctx->arg($field) !== null) {
+                $data[$field] = $type === 'int' ? (int) $ctx->arg($field) : (string) $ctx->arg($field);
+            }
+        }
+        foreach (['title', 'description'] as $field) {
+            if (is_array($ctx->arg($field))) {
+                $data[$field] = array_merge((array) $issue->getData($field), $ctx->arg($field));
+            }
+        }
+        foreach (['showVolume' => 'volume', 'showNumber' => 'number', 'showYear' => 'year', 'showTitle' => 'title'] as $show => $field) {
+            if ($ctx->arg($show) !== null) {
+                $data[$show] = $ctx->boolArg($show) ? 1 : 0;
+            } elseif (isset($data[$field]) && !$issue->getData($field)) {
+                // Given for the first time: shown, as in create_issue.
+                $data[$show] = 1;
+            }
+        }
+        if (!$data) {
+            throw ToolError::invalid('nothing_to_change', 'Pass at least one field to change.');
+        }
+        if (!array_filter(['showVolume', 'showNumber', 'showYear', 'showTitle'], fn ($show) => $data[$show] ?? $issue->getData($show))) {
+            throw ToolError::invalid('missing_identification', 'Show at least a volume, number, year or title.');
+        }
+        $errors = Repo::issue()->validate($issue, $data, $context->getSupportedFormLocales(), $context->getPrimaryLocale());
+        if ($errors) {
+            throw ToolError::invalid('validation_failed', 'OJS refused the issue: ' . WorkflowTools::flattenErrors($errors), $errors);
+        }
+        $changes = [];
+        foreach ($data as $field => $value) {
+            $changes[$field] = ['before' => $issue->getData($field), 'after' => $value];
+        }
+        if (!$ctx->confirmed()) {
+            return $ctx->preview('Change ' . $issue->getIssueIdentification() . ($issue->getData('published') ? ', which is published: the site shows it at once.' : '.'), ['issueId' => $issue->getId(), 'published' => (bool) $issue->getData('published'), 'changes' => $changes]);
+        }
+        Repo::issue()->edit($issue, $data);
+        return ['applied' => true] + self::issueSummary(Repo::issue()->get($issue->getId()));
+    }
+
+    public static function deleteIssue(ToolContext $ctx, array $args): array
+    {
+        $issue = self::issue($ctx);
+        if ($issue->getData('published')) {
+            throw ToolError::denied('published', 'A published issue is not deleted through MCP: readers and DOIs may point to it. update_issue corrects it.');
+        }
+        $submissionIds = Repo::submission()->getCollector()
+            ->filterByContextIds([$ctx->context()->getId()])
+            ->filterByIssueIds([$issue->getId()])
+            ->getIds()->values()->all();
+        if ($submissionIds) {
+            throw ToolError::invalid('issue_not_empty', 'Articles are assigned to this issue (submissions ' . implode(', ', $submissionIds) . '): move them to another issue first.');
+        }
+        $plan = self::issueSummary($issue);
+        if (!$ctx->confirmed()) {
+            return $ctx->preview('Delete the future issue ' . $issue->getIssueIdentification() . '.', $plan);
+        }
+        Repo::issue()->delete($issue);
+        return ['applied' => true, 'deleted' => $plan];
     }
 
     public static function publishIssue(ToolContext $ctx, array $args): array

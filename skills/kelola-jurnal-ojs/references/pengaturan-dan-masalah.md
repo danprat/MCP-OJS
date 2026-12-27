@@ -43,7 +43,9 @@ Error berisi `error` dan `message`; pesannya biasanya sudah menyebut perbaikanny
 | `invalid_genre` | Nomor jenis berkas berbeda di tiap jurnal; ambil dari `get_journal`, atau hilangkan |
 | `invalid_locale` | Bahasanya belum aktif untuk naskah di jurnal ini, atau kodenya salah (`id`, bukan `id_ID`). Lihat bagian bahasa naskah |
 | `cannot_publish` | Ada syarat terbit yang kurang, disebut di pesannya |
-| `published` | Versi terbit terkunci. Pakai `create_publication_version` |
+| `published` | Edisi yang sudah terbit tidak bisa dihapus; betulkan dengan `update_issue`. Untuk artikel di plugin sebelum 5.4.3.0: versi terbit terkunci, pakai `create_publication_version` |
+| `reviewer_name_in_file_name` | Nama berkas memuat nama reviewer. Ganti nama berkasnya (`--nama`) dan periksa isinya |
+| `primary_contact` | Pindahkan dulu kontak utama ke penulis lain dengan `update_contributor` (`primaryContact: true`) |
 | `revisions_not_requested` | Editor belum meminta revisi di putaran ini |
 | `email_exists` | Sudah punya akun. Pakai `assign_user_roles` |
 

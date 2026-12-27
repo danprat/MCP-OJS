@@ -21,7 +21,6 @@ use APP\plugins\generic\mcpOjs\classes\mcp\ToolError;
 use APP\plugins\generic\mcpOjs\classes\tools\Formatter;
 use APP\plugins\generic\mcpOjs\classes\tools\PublicationTools;
 use APP\plugins\generic\mcpOjs\classes\tools\ToolRegistry;
-use APP\submission\Submission;
 
 class CustomMetadataBridge extends Bridge
 {
@@ -50,7 +49,7 @@ class CustomMetadataBridge extends Bridge
             new ToolDefinition(
                 'custom_metadata_set',
                 'Fill extra metadata',
-                'customMetadata: set extra metadata fields on an unpublished version (values: key => text, or key => {locale: text} for multilingual fields).',
+                'customMetadata: set extra metadata fields on a version of the article (values: key => text, or key => {locale: text} for multilingual fields).',
                 'ojsbr',
                 ['properties' => ['submissionId' => ['type' => 'integer'], 'publicationId' => ['type' => 'integer'], 'values' => ['type' => 'object']], 'required' => ['submissionId', 'values']],
                 ToolRegistry::EDITORS,
@@ -90,9 +89,6 @@ class CustomMetadataBridge extends Bridge
         $context = $ctx->context();
         $submission = $ctx->submission();
         $publication = PublicationTools::publication($ctx, $submission);
-        if ((int) $publication->getData('status') === Submission::STATUS_PUBLISHED) {
-            throw ToolError::denied('published', 'A published version cannot be changed: create_publication_version first.');
-        }
         if (!Repo::submission()->canEditPublication($submission->getId(), $ctx->session->user->getId())) {
             throw ToolError::denied('cannot_edit_publication', 'The account may not edit the metadata of this submission.');
         }
@@ -116,9 +112,10 @@ class CustomMetadataBridge extends Bridge
             throw ToolError::invalid('validation_failed', 'OJS refused the values: ' . json_encode($errors, JSON_UNESCAPED_UNICODE));
         }
         if (!$ctx->confirmed()) {
-            return $ctx->preview("Set " . implode(', ', array_keys($params)) . " on submission {$submission->getId()}.", ['values' => $params]);
+            return $ctx->preview("Set " . implode(', ', array_keys($params)) . " on submission {$submission->getId()}.", ['values' => $params] + PublicationTools::publishedWarning($publication));
         }
         Repo::publication()->edit($publication, $params);
+        PublicationTools::metadataChanged($submission, $publication);
         return ['applied' => true, 'publicationId' => $publication->getId(), 'changed' => array_keys($params)];
     }
 }

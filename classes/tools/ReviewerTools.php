@@ -464,6 +464,22 @@ class ReviewerTools
         return ['applied' => true, 'emailSent' => $emailSent] + self::assignmentRow($refreshed, $submission);
     }
 
+    /** Whether a file name has a name of the person as a word, or the full name written together. */
+    protected static function namesReviewer(string $fileName, User $user): bool
+    {
+        $words = fn (string $text): array => preg_split('/[^\p{L}]+/u', mb_strtolower($text), -1, PREG_SPLIT_NO_EMPTY);
+        $names = [];
+        foreach ([$user->getGivenName(null), $user->getFamilyName(null)] as $values) {
+            foreach ((array) $values as $value) {
+                $names = array_merge($names, $words((string) $value));
+            }
+        }
+        $names = array_filter(array_unique($names), fn ($name) => mb_strlen($name) >= 3);
+        $file = $words(pathinfo($fileName, PATHINFO_FILENAME));
+        $together = implode('', $words($user->getFullName(false)));
+        return array_intersect($names, $file) || (mb_strlen($together) >= 6 && str_contains(implode('', $file), $together));
+    }
+
     public static function uploadAttachment(ToolContext $ctx, array $args): array
     {
         [$assignment, $submission] = self::requireAssignment($ctx);
@@ -472,6 +488,9 @@ class ReviewerTools
         }
         $fileName = FileTools::safeFileName($ctx->requireString('fileName'));
         $viewable = $ctx->boolArg('viewable', true);
+        if ($viewable && (int) $assignment->getReviewMethod() !== ReviewAssignment::SUBMISSION_REVIEW_METHOD_OPEN && self::namesReviewer($fileName, $ctx->session->user)) {
+            throw ToolError::invalid('reviewer_name_in_file_name', 'The author would read the reviewer\'s name in the file name, and this review is anonymous. Give it another one, e.g. review-notes.' . pathinfo($fileName, PATHINFO_EXTENSION) . ', and check that the file itself (text, comments, properties) has no name either.');
+        }
         $genreId = FileTools::genreId($ctx);
         $size = (int) floor(strlen((string) $ctx->arg('contentBase64')) * 3 / 4);
         $plan = [

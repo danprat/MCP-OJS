@@ -15,6 +15,7 @@
 
 namespace APP\plugins\generic\mcpOjs\classes\tools;
 
+use APP\author\Author;
 use APP\core\Application;
 use APP\facades\Repo;
 use APP\notification\NotificationManager;
@@ -32,6 +33,7 @@ use PKP\notification\NotificationSubscriptionSettingsDAO;
 use PKP\observers\events\MetadataChanged;
 use PKP\security\Role;
 use PKP\stageAssignment\StageAssignment;
+use PKP\userGroup\UserGroup;
 
 class PublicationTools
 {
@@ -68,7 +70,7 @@ class PublicationTools
             new ToolDefinition(
                 'update_publication_metadata',
                 'Edit metadata',
-                'Change the metadata of an unpublished version (title, abstract, keywords, section, pages, license, references...). A published version cannot be changed: create a new version first.',
+                'Change the metadata of a version (title, abstract, keywords, section, pages, license, references...). Also of a published version: readers see it at once (the preview warns), and its DOI needs a new deposit. For a correction that should stay on record, create_publication_version instead.',
                 'publication',
                 ['properties' => ['submissionId' => $submissionId, 'publicationId' => $publicationId] + $fields, 'required' => ['submissionId']],
                 ToolRegistry::EDITORS,
@@ -78,7 +80,7 @@ class PublicationTools
             new ToolDefinition(
                 'update_contributor',
                 'Edit contributor',
-                'Change a contributor (author) of an unpublished version: names, affiliations, email, country, URL, biography, competing interests, listing in browse.',
+                'Change a contributor (author) of a version: names, affiliations, email, country, URL, biography, competing interests, listing in browse, place in the order of authors, primary contact. Also of a published version: readers see it at once (the preview warns), and its DOI needs a new deposit.',
                 'publication',
                 ['properties' => [
                     'submissionId' => $submissionId,
@@ -94,10 +96,45 @@ class PublicationTools
                     'country' => ['type' => 'string', 'description' => 'ISO 3166-1 alpha-2.'],
                     'url' => ['type' => 'string'],
                     'includeInBrowse' => ['type' => 'boolean'],
+                    'position' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Place in the order of authors, from 1.'],
+                    'primaryContact' => ['type' => 'boolean', 'description' => 'true makes this the primary contact.'],
                 ], 'required' => ['submissionId', 'contributorId']],
                 ToolRegistry::EDITORS,
                 self::updateContributor(...),
                 write: true,
+            ),
+            new ToolDefinition(
+                'add_contributor',
+                'Add contributor',
+                'Add a contributor (co-author, translator...) to a version. This gives the person no account; the order of authors ends with the new one unless position is given. Also of a published version: readers see it at once (the preview warns), and its DOI needs a new deposit.',
+                'publication',
+                ['properties' => [
+                    'submissionId' => $submissionId,
+                    'publicationId' => $publicationId,
+                    'givenName' => $multilingual,
+                    'familyName' => $multilingual,
+                    'email' => ['type' => 'string'],
+                    'affiliations' => ['type' => 'array', 'items' => $multilingual, 'description' => 'Institutions, one item each, e.g. [{"en": "Universitas Gadjah Mada"}].'],
+                    'country' => ['type' => 'string', 'description' => 'Two-letter code (ISO 3166-1), e.g. ID. Leave out if not known.'],
+                    'userGroupId' => ['type' => 'integer', 'description' => 'Author group of the journal (get_journal userGroups with role author); default the first, Author.'],
+                    'position' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Place in the order of authors, from 1.'],
+                    'primaryContact' => ['type' => 'boolean'],
+                    'includeInBrowse' => ['type' => 'boolean', 'description' => 'Default true.'],
+                ], 'required' => ['submissionId', 'givenName', 'email']],
+                ToolRegistry::EDITORS,
+                self::addContributor(...),
+                write: true,
+            ),
+            new ToolDefinition(
+                'remove_contributor',
+                'Remove contributor',
+                'Remove a contributor from a version. The person\'s account and access to the submission, if any, stay (remove_participant). Also of a published version: readers see it at once (the preview warns), and its DOI needs a new deposit.',
+                'publication',
+                ['properties' => ['submissionId' => $submissionId, 'publicationId' => $publicationId, 'contributorId' => ['type' => 'integer']], 'required' => ['submissionId', 'contributorId']],
+                ToolRegistry::EDITORS,
+                self::removeContributor(...),
+                write: true,
+                destructive: true,
             ),
             new ToolDefinition(
                 'publish_publication',
@@ -178,9 +215,6 @@ class PublicationTools
         $submission = $ctx->submission();
         $publication = self::publication($ctx, $submission);
         self::requireCanEdit($ctx, $submission);
-        if ((int) $publication->getData('status') === Submission::STATUS_PUBLISHED) {
-            throw ToolError::denied('published', 'A published version cannot be changed: create_publication_version first.');
-        }
 
         $params = [];
         foreach (self::TEXT_FIELDS as $field) {
@@ -204,8 +238,14 @@ class PublicationTools
         if (!$params) {
             throw ToolError::invalid('nothing_to_change', 'Pass at least one field to change.');
         }
-        if (isset($params['issueId']) && !Repo::issue()->get($params['issueId'], $context->getId())) {
-            throw ToolError::notFound('Issue');
+        if (array_key_exists('issueId', $params)) {
+            $issue = $params['issueId'] ? Repo::issue()->get($params['issueId'], $context->getId()) : null;
+            if ($params['issueId'] && !$issue) {
+                throw ToolError::notFound('Issue');
+            }
+            if ((int) $publication->getData('status') === Submission::STATUS_PUBLISHED && !$issue?->getData('published')) {
+                throw ToolError::invalid('issue_not_published', 'A published article only moves to a published issue. For a future issue, unpublish_publication first, then publish_publication with that issueId.');
+            }
         }
         $params['id'] = $publication->getId();
         $params['submissionId'] = $submission->getId();
@@ -221,7 +261,7 @@ class PublicationTools
             }
         }
         if (!$ctx->confirmed()) {
-            return $ctx->preview('Change ' . implode(', ', array_keys($changes)) . " of submission {$submission->getId()} (version {$publication->getData('version')}).", ['publicationId' => $publication->getId(), 'changes' => $changes]);
+            return $ctx->preview('Change ' . implode(', ', array_keys($changes)) . " of submission {$submission->getId()} (version {$publication->getData('version')}).", ['publicationId' => $publication->getId(), 'changes' => $changes] + self::publishedWarning($publication));
         }
         Repo::publication()->edit($publication, $params);
         event(new MetadataChanged($submission));
@@ -252,19 +292,140 @@ class PublicationTools
         }, $value);
     }
 
-    public static function updateContributor(ToolContext $ctx, array $args): array
+    /**
+     * What a preview says of a published version. OJS takes changes there too, with a warning of its own;
+     * authors never change it (Repository::canEditPublication()).
+     */
+    public static function publishedWarning(Publication $publication): array
+    {
+        return (int) $publication->getData('status') === Submission::STATUS_PUBLISHED
+            ? ['warning' => 'This version is published: readers see the change at once, and nothing on the article page tells them. For a correction that should stay on record, use create_publication_version.']
+            : [];
+    }
+
+    /** After metadata or contributors change: the search index, and the DOIs of a published version. */
+    public static function metadataChanged(Submission $submission, Publication $publication): void
+    {
+        event(new MetadataChanged($submission));
+        if ((int) $publication->getData('status') === Submission::STATUS_PUBLISHED) {
+            // Those deposited become stale, as when a version is published.
+            Repo::doi()->markStale(Repo::doi()->getDoisForSubmission($submission->getId()));
+        }
+    }
+
+    /** The version whose contributors change, if the account may edit it. */
+    protected static function editableVersion(ToolContext $ctx, Submission $submission): Publication
+    {
+        $publication = self::publication($ctx, $submission);
+        self::requireCanEdit($ctx, $submission);
+        return $publication;
+    }
+
+    /** @return Author[] in the order of the article */
+    protected static function contributors(Publication $publication): array
+    {
+        return array_values(Repo::author()->getCollector()->filterByPublicationIds([$publication->getId()])->getMany()
+            ->sortBy(fn (Author $a) => (int) $a->getData('seq'))->all());
+    }
+
+    /** @return string[] */
+    protected static function contributorNames(Publication $publication): array
+    {
+        return array_map(fn (Author $a) => $a->getFullName(false), self::contributors($publication));
+    }
+
+    protected static function moveContributor(Publication $publication, int $authorId, int $position): void
+    {
+        $authors = self::contributors($publication);
+        $moved = array_values(array_filter($authors, fn (Author $a) => $a->getId() === $authorId));
+        $others = array_values(array_filter($authors, fn (Author $a) => $a->getId() !== $authorId));
+        array_splice($others, max(0, $position - 1), 0, $moved);
+        Repo::author()->setAuthorsOrder($publication->getId(), $others);
+    }
+
+    public static function addContributor(ToolContext $ctx, array $args): array
     {
         $context = $ctx->context();
         $submission = $ctx->submission();
-        $publication = self::publication($ctx, $submission);
-        self::requireCanEdit($ctx, $submission);
-        if ((int) $publication->getData('status') === Submission::STATUS_PUBLISHED) {
-            throw ToolError::denied('published', 'A published version cannot be changed: create_publication_version first.');
+        $publication = self::editableVersion($ctx, $submission);
+        $contributor = AuthorTools::contributorData($args, (string) $submission->getData('locale'));
+        $groups = UserGroup::withContextIds([$context->getId()])->withRoleIds([Role::ROLE_ID_AUTHOR])->orderBy('user_group_id')->get();
+        $group = $ctx->intArg('userGroupId') === null ? $groups->first() : $groups->first(fn ($g) => (int) $g->id === $ctx->intArg('userGroupId'));
+        if (!$group) {
+            throw ToolError::invalid('invalid_user_group', 'Not an author group of this journal.');
         }
+        foreach (self::contributors($publication) as $author) {
+            if (strcasecmp((string) $author->getData('email'), $contributor['data']['email']) === 0) {
+                throw ToolError::invalid('already_contributor', "{$author->getFullName(false)} already has this email in this version (contributorId {$author->getId()}): use update_contributor.");
+            }
+        }
+        $affiliations = $contributor['data']['affiliations'] ?? [];
+        $data = array_diff_key($contributor['data'], ['affiliations' => 1]) + [
+            'publicationId' => $publication->getId(),
+            'userGroupId' => (int) $group->id,
+            'includeInBrowse' => $ctx->boolArg('includeInBrowse', true),
+        ];
+        $errors = Repo::author()->validate(null, $data, $submission, $context);
+        if ($errors) {
+            throw ToolError::invalid('validation_failed', 'OJS refused the contributor: ' . WorkflowTools::flattenErrors($errors), $errors);
+        }
+        $plan = [
+            'submissionId' => $submission->getId(),
+            'publicationId' => $publication->getId(),
+            'contributor' => array_diff_key($data, ['publicationId' => 1]) + ['affiliations' => array_map(fn (Affiliation $a) => $a->getName(), $affiliations)],
+            'position' => $ctx->intArg('position'),
+            'primaryContact' => $ctx->boolArg('primaryContact'),
+        ] + self::publishedWarning($publication);
+        if (!$ctx->confirmed()) {
+            return $ctx->preview("Add a contributor to submission {$submission->getId()}.", $plan);
+        }
+        $author = Repo::author()->newDataObject($data);
+        $author->setAffiliations($affiliations);
+        $id = Repo::author()->add($author);
+        if ($ctx->intArg('position') !== null) {
+            self::moveContributor($publication, $id, $ctx->intArg('position'));
+        }
+        if ($ctx->boolArg('primaryContact') || !$publication->getData('primaryContactId')) {
+            Repo::publication()->edit($publication, ['primaryContactId' => $id]);
+        }
+        self::metadataChanged($submission, $publication);
+        return ['applied' => true, 'contributorId' => $id, 'contributors' => self::contributorNames($publication)];
+    }
+
+    public static function removeContributor(ToolContext $ctx, array $args): array
+    {
+        $submission = $ctx->submission();
+        $publication = self::editableVersion($ctx, $submission);
         $author = Repo::author()->get($ctx->requireInt('contributorId'), $publication->getId());
         if (!$author) {
             throw ToolError::notFound('Contributor');
         }
+        if (count(self::contributors($publication)) === 1) {
+            throw ToolError::invalid('last_contributor', 'This is the only contributor: add the right one first.');
+        }
+        if ((int) $publication->getData('primaryContactId') === $author->getId()) {
+            throw ToolError::invalid('primary_contact', 'This is the primary contact: make another contributor the primary contact first (update_contributor primaryContact=true).');
+        }
+        $plan = ['submissionId' => $submission->getId(), 'publicationId' => $publication->getId(), 'contributorId' => $author->getId(), 'name' => $author->getFullName(false)] + self::publishedWarning($publication);
+        if (!$ctx->confirmed()) {
+            return $ctx->preview("Remove {$plan['name']} from the contributors of submission {$submission->getId()}.", $plan);
+        }
+        Repo::author()->delete($author);
+        self::metadataChanged($submission, $publication);
+        return ['applied' => true] + $plan + ['contributors' => self::contributorNames($publication)];
+    }
+
+    public static function updateContributor(ToolContext $ctx, array $args): array
+    {
+        $context = $ctx->context();
+        $submission = $ctx->submission();
+        $publication = self::editableVersion($ctx, $submission);
+        $author = Repo::author()->get($ctx->requireInt('contributorId'), $publication->getId());
+        if (!$author) {
+            throw ToolError::notFound('Contributor');
+        }
+        $position = $ctx->intArg('position');
+        $primary = $ctx->boolArg('primaryContact');
         $params = [];
         foreach (['givenName', 'familyName', 'preferredPublicName', 'biography', 'competingInterests'] as $field) {
             if (array_key_exists($field, $args)) {
@@ -283,7 +444,7 @@ class PublicationTools
             $params['includeInBrowse'] = $ctx->boolArg('includeInBrowse');
         }
         $affiliations = array_key_exists('affiliations', $args) ? self::affiliations($args['affiliations'], (string) $submission->getData('locale')) : null;
-        if (!$params && $affiliations === null) {
+        if (!$params && $affiliations === null && $position === null && !$primary) {
             throw ToolError::invalid('nothing_to_change', 'Pass at least one field to change.');
         }
         $errors = $params ? Repo::author()->validate($author, $params, $submission, $context) : [];
@@ -302,13 +463,28 @@ class PublicationTools
         foreach ($params as $field => $value) {
             $changes[$field] = ['before' => $author->getData($field), 'after' => $value];
         }
+        if ($position !== null) {
+            $changes['position'] = ['before' => array_search($author->getId(), array_map(fn (Author $a) => $a->getId(), self::contributors($publication)), true) + 1, 'after' => $position];
+        }
+        if ($primary) {
+            $changes['primaryContact'] = ['before' => (int) $publication->getData('primaryContactId') === $author->getId(), 'after' => true];
+        }
         if (!$ctx->confirmed()) {
-            return $ctx->preview("Change contributor {$author->getFullName(false)} of submission {$submission->getId()}.", ['changes' => $changes]);
+            return $ctx->preview("Change contributor {$author->getFullName(false)} of submission {$submission->getId()}.", ['changes' => $changes] + self::publishedWarning($publication));
         }
         if ($affiliations !== null) {
             $author->setAffiliations($affiliations);
         }
-        Repo::author()->edit($author, $params);
+        if ($params || $affiliations !== null) {
+            Repo::author()->edit($author, $params);
+        }
+        if ($position !== null) {
+            self::moveContributor($publication, $author->getId(), $position);
+        }
+        if ($primary) {
+            Repo::publication()->edit($publication, ['primaryContactId' => $author->getId()]);
+        }
+        self::metadataChanged($submission, $publication);
         return ['applied' => true, 'contributorId' => $author->getId(), 'changed' => array_keys($changes)];
     }
 

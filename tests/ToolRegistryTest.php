@@ -82,7 +82,7 @@ class ToolRegistryTest extends PKPTestCase
 
     public function testManagerOnlyToolsAreForManagers(): void
     {
-        foreach (['login_as', 'logout_as', 'invite_user', 'create_user', 'assign_user_roles', 'remove_user_roles', 'set_user_status', 'update_user', 'update_journal_settings', 'create_section', 'update_payment_settings', 'deposit_dois', 'assign_dois', 'mark_dois', 'publish_issue'] as $name) {
+        foreach (['login_as', 'logout_as', 'invite_user', 'create_user', 'assign_user_roles', 'remove_user_roles', 'set_user_status', 'update_user', 'update_journal_settings', 'create_section', 'update_payment_settings', 'deposit_dois', 'assign_dois', 'mark_dois', 'publish_issue', 'update_issue', 'delete_issue', 'delete_draft_submission'] as $name) {
             $this->assertSame(ToolRegistry::MANAGERS, ToolRegistry::get($name)->roles, $name);
         }
         foreach (['whoami', 'login_as', 'logout_as'] as $name) {
@@ -100,7 +100,7 @@ class ToolRegistryTest extends PKPTestCase
 
     public function testEditorialCoreIsThere(): void
     {
-        foreach (['get_my_tasks', 'list_submissions', 'get_submission', 'get_submission_workflow', 'record_decision', 'assign_participant', 'assign_reviewer', 'create_discussion', 'publish_publication', 'publish_issue',
+        foreach (['get_my_tasks', 'list_submissions', 'get_submission', 'get_submission_workflow', 'record_decision', 'assign_participant', 'assign_reviewer', 'create_discussion', 'add_contributor', 'remove_contributor', 'update_galley', 'delete_galley', 'delete_submission_file', 'publish_publication', 'publish_issue',
             'invite_user', 'update_journal_settings', 'set_publication_fee_status', 'deposit_dois', 'list_payments',
             'whoami', 'login_as', 'logout_as',
             'reviewer_list_assignments', 'reviewer_get_assignment', 'reviewer_get_file', 'reviewer_respond_request', 'reviewer_upload_attachment', 'reviewer_submit_review',

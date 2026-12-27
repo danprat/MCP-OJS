@@ -20,7 +20,6 @@ use APP\plugins\generic\mcpOjs\classes\mcp\ToolDefinition;
 use APP\plugins\generic\mcpOjs\classes\mcp\ToolError;
 use APP\plugins\generic\mcpOjs\classes\tools\PublicationTools;
 use APP\plugins\generic\mcpOjs\classes\tools\ToolRegistry;
-use APP\submission\Submission;
 
 class OrcidManualEntryBridge extends Bridge
 {
@@ -36,7 +35,7 @@ class OrcidManualEntryBridge extends Bridge
         return [new ToolDefinition(
             'set_contributor_orcid',
             'Set contributor ORCID',
-            'orcidManualEntry: set the ORCID iD of a contributor of an unpublished version (checked with the ORCID checksum and saved as https://orcid.org/...). Not an authenticated ORCID.',
+            'orcidManualEntry: set the ORCID iD of a contributor (checked with the ORCID checksum and saved as https://orcid.org/...). Not an authenticated ORCID.',
             'ojsbr',
             ['properties' => ['submissionId' => ['type' => 'integer'], 'contributorId' => ['type' => 'integer'], 'orcid' => ['type' => 'string']], 'required' => ['submissionId', 'contributorId', 'orcid']],
             ToolRegistry::EDITORS,
@@ -50,9 +49,6 @@ class OrcidManualEntryBridge extends Bridge
         $class = $this->requireClass(self::CLASS_NAME);
         $submission = $ctx->submission();
         $publication = PublicationTools::publication($ctx, $submission);
-        if ((int) $publication->getData('status') === Submission::STATUS_PUBLISHED) {
-            throw ToolError::denied('published', 'A published version cannot be changed: create_publication_version first.');
-        }
         if (!Repo::submission()->canEditPublication($submission->getId(), $ctx->session->user->getId())) {
             throw ToolError::denied('cannot_edit_publication', 'The account may not edit the contributors of this submission.');
         }
@@ -64,11 +60,12 @@ class OrcidManualEntryBridge extends Bridge
         if (!$orcid || !$class::isValidOrcid($orcid)) {
             throw ToolError::invalid('invalid_orcid', 'Not a valid ORCID iD (checksum).');
         }
-        $plan = ['contributor' => $author->getFullName(false), 'before' => $author->getData('orcid'), 'after' => $orcid];
+        $plan = ['contributor' => $author->getFullName(false), 'before' => $author->getData('orcid'), 'after' => $orcid] + PublicationTools::publishedWarning($publication);
         if (!$ctx->confirmed()) {
             return $ctx->preview("Set the ORCID of {$author->getFullName(false)}.", $plan);
         }
         Repo::author()->edit($author, ['orcid' => $orcid]);
+        PublicationTools::metadataChanged($submission, $publication);
         return ['applied' => true] + $plan;
     }
 }

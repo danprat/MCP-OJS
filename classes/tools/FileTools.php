@@ -18,12 +18,16 @@ namespace APP\plugins\generic\mcpOjs\classes\tools;
 
 use APP\core\Application;
 use APP\facades\Repo;
+use APP\notification\NotificationManager;
 use APP\plugins\generic\mcpOjs\classes\mcp\ToolContext;
 use APP\plugins\generic\mcpOjs\classes\mcp\ToolDefinition;
 use APP\plugins\generic\mcpOjs\classes\mcp\ToolError;
+use APP\publication\Publication;
 use APP\submission\Submission;
 use PKP\db\DAORegistry;
 use PKP\file\FileManager;
+use PKP\galley\Galley;
+use PKP\notification\Notification;
 use PKP\search\SearchFileParser;
 use PKP\security\authorization\SubmissionFileAccessPolicy;
 use PKP\security\Role;
@@ -127,6 +131,46 @@ class FileTools
                 ToolRegistry::EDITORS,
                 self::createGalley(...),
                 write: true,
+            ),
+            new ToolDefinition(
+                'update_galley',
+                'Change or replace galley',
+                'Replace the file of a galley, or change its label or language. In a published version readers get the new file at once and the old one is no longer shown: right for a file uploaded by mistake. For a correction of the article itself, create_publication_version first (it copies the galleys) and change the galley of the new version.',
+                'files',
+                ['properties' => [
+                    'submissionId' => $submissionId,
+                    'galleyId' => ['type' => 'integer', 'description' => 'From get_submission, of the version to change.'],
+                    'label' => ['type' => 'string'],
+                    'locale' => ['type' => 'string'],
+                    'fileName' => ['type' => 'string', 'description' => 'With contentBase64: the new file.'],
+                    'contentBase64' => ['type' => 'string'],
+                    'urlRemote' => ['type' => 'string', 'description' => 'Only for a galley with a remote URL.'],
+                ], 'required' => ['submissionId', 'galleyId']],
+                ToolRegistry::EDITORS,
+                self::updateGalley(...),
+                write: true,
+            ),
+            new ToolDefinition(
+                'delete_galley',
+                'Delete galley',
+                'Delete a galley and its file from one version; other versions keep theirs. In a published version readers lose it at once.',
+                'files',
+                ['properties' => ['submissionId' => $submissionId, 'galleyId' => ['type' => 'integer']], 'required' => ['submissionId', 'galleyId']],
+                ToolRegistry::EDITORS,
+                self::deleteGalley(...),
+                write: true,
+                destructive: true,
+            ),
+            new ToolDefinition(
+                'delete_submission_file',
+                'Delete submission file',
+                'Delete a file uploaded by mistake, from any file stage the account may change (also of a draft the author has not submitted). The activity log keeps the deletion, not the file. The file of a galley goes with delete_galley.',
+                'files',
+                ['properties' => ['submissionId' => $submissionId, 'fileId' => ['type' => 'integer']], 'required' => ['submissionId', 'fileId']],
+                ToolRegistry::EDITORS,
+                self::deleteFile(...),
+                write: true,
+                destructive: true,
             ),
         ];
     }
@@ -287,13 +331,7 @@ class FileTools
     public static function store(ToolContext $ctx, Submission $submission, string $base64, string $fileName, array $params): int
     {
         $context = $ctx->context();
-        $tmp = self::temporaryFile($ctx, $base64);
-        $extension = (new FileManager())->parseFileExtension($fileName);
-        try {
-            $fileId = app()->get('file')->add($tmp, Repo::submissionFile()->getSubmissionDir($context->getId(), $submission->getId()) . '/' . uniqid() . '.' . $extension);
-        } finally {
-            @unlink($tmp);
-        }
+        $fileId = self::storeContent($ctx, $submission, $base64, $fileName);
         $params += [
             'fileId' => $fileId,
             'submissionId' => $submission->getId(),
@@ -353,15 +391,149 @@ class FileTools
         return ['applied' => true, 'file' => self::fileSummary(Repo::submissionFile()->get($id))];
     }
 
+    /** The content on disk, without a submission file yet. */
+    protected static function storeContent(ToolContext $ctx, Submission $submission, string $base64, string $fileName): int
+    {
+        $tmp = self::temporaryFile($ctx, $base64);
+        $extension = (new FileManager())->parseFileExtension($fileName);
+        try {
+            return app()->get('file')->add($tmp, Repo::submissionFile()->getSubmissionDir($ctx->context()->getId(), $submission->getId()) . '/' . uniqid() . '.' . $extension);
+        } finally {
+            @unlink($tmp);
+        }
+    }
+
+    protected static function requireGalleysEditable(ToolContext $ctx, Submission $submission, Publication $publication): void
+    {
+        $ctx->session->requireStageRole($ctx->context(), $submission, WORKFLOW_STAGE_ID_PRODUCTION, ToolRegistry::EDITORS, 'Changing galleys');
+        if (!Repo::submission()->canEditRepresentations($publication, $ctx->session->user)) {
+            throw ToolError::denied('cannot_edit_galleys', 'The account may not change the galleys of this submission.');
+        }
+    }
+
+    /** @return array{0: Galley, 1: Publication} */
+    protected static function editableGalley(ToolContext $ctx, Submission $submission): array
+    {
+        $galley = Repo::galley()->get($ctx->requireInt('galleyId'));
+        $publication = $galley ? Repo::publication()->get((int) $galley->getData('publicationId')) : null;
+        if (!$publication || (int) $publication->getData('submissionId') !== $submission->getId()) {
+            throw ToolError::notFound('Galley');
+        }
+        self::requireGalleysEditable($ctx, $submission, $publication);
+        return [$galley, $publication];
+    }
+
+    public static function updateGalley(ToolContext $ctx, array $args): array
+    {
+        $submission = $ctx->submission();
+        [$galley, $publication] = self::editableGalley($ctx, $submission);
+        $file = $galley->getData('submissionFileId') ? Repo::submissionFile()->get((int) $galley->getData('submissionFileId')) : null;
+        $params = [];
+        if ($ctx->arg('label') !== null) {
+            $params['label'] = trim($ctx->requireString('label'));
+        }
+        if ($ctx->arg('locale') !== null) {
+            $params['locale'] = $ctx->requireString('locale');
+        }
+        if ($ctx->arg('urlRemote') !== null) {
+            if ($file) {
+                throw ToolError::invalid('invalid_argument', 'This galley has a file: delete_galley and create_galley with urlRemote instead.');
+            }
+            if (!filter_var($ctx->arg('urlRemote'), FILTER_VALIDATE_URL)) {
+                throw ToolError::invalid('invalid_argument', '"urlRemote" must be a URL.');
+            }
+            $params['urlRemote'] = (string) $ctx->arg('urlRemote');
+        }
+        $newName = null;
+        if ($ctx->arg('contentBase64') !== null) {
+            if (!$file) {
+                throw ToolError::invalid('no_file', 'This galley has no file to replace: delete_galley and create_galley with the file instead.');
+            }
+            $newName = self::safeFileName($ctx->requireString('fileName'));
+        }
+        if (!$params && $newName === null) {
+            throw ToolError::invalid('nothing_to_change', 'Pass a new file (fileName and contentBase64), label, locale or urlRemote.');
+        }
+        $changes = [];
+        foreach ($params as $key => $value) {
+            $changes[$key] = ['before' => $galley->getData($key), 'after' => $value];
+        }
+        if ($newName !== null) {
+            $changes['file'] = ['before' => $file->getLocalizedData('name'), 'after' => $newName];
+        }
+        $plan = ['galleyId' => $galley->getId(), 'publicationId' => $publication->getId(), 'version' => $publication->getData('version'), 'changes' => $changes] + PublicationTools::publishedWarning($publication);
+        if (!$ctx->confirmed()) {
+            return $ctx->preview("Change the galley \"{$galley->getData('label')}\" of submission {$submission->getId()}, version {$publication->getData('version')}.", $plan);
+        }
+        if ($params) {
+            Repo::galley()->edit($galley, $params);
+        }
+        if ($newName !== null) {
+            $fileParams = [
+                'fileId' => self::storeContent($ctx, $submission, (string) $ctx->arg('contentBase64'), $newName),
+                'name' => [$submission->getData('locale') => $newName],
+            ];
+            $errors = Repo::submissionFile()->validate($file, $fileParams, $ctx->context()->getSupportedSubmissionMetadataLocales(), $submission->getData('locale'));
+            if ($errors) {
+                app()->get('file')->delete($fileParams['fileId']);
+                throw ToolError::invalid('validation_failed', 'OJS refused the file: ' . WorkflowTools::flattenErrors($errors), $errors);
+            }
+            Repo::submissionFile()->edit($file, $fileParams);
+        }
+        return ['applied' => true] + $plan;
+    }
+
+    public static function deleteGalley(ToolContext $ctx, array $args): array
+    {
+        $submission = $ctx->submission();
+        [$galley, $publication] = self::editableGalley($ctx, $submission);
+        $file = $galley->getData('submissionFileId') ? Repo::submissionFile()->get((int) $galley->getData('submissionFileId')) : null;
+        $plan = ['galleyId' => $galley->getId(), 'label' => $galley->getData('label'), 'file' => $file?->getLocalizedData('name'), 'publicationId' => $publication->getId(), 'version' => $publication->getData('version')] + PublicationTools::publishedWarning($publication);
+        if (!$ctx->confirmed()) {
+            return $ctx->preview("Delete the galley \"{$galley->getData('label')}\" of submission {$submission->getId()}, version {$publication->getData('version')}.", $plan);
+        }
+        // As ArticleGalleyGridHandler::deleteGalley().
+        Repo::galley()->delete($galley);
+        Notification::withAssoc(Application::ASSOC_TYPE_REPRESENTATION, $galley->getId())->delete();
+        (new NotificationManager())->updateNotification(
+            Application::get()->getRequest(),
+            [Notification::NOTIFICATION_TYPE_ASSIGN_PRODUCTIONUSER, Notification::NOTIFICATION_TYPE_AWAITING_REPRESENTATIONS],
+            null,
+            Application::ASSOC_TYPE_SUBMISSION,
+            $submission->getId()
+        );
+        return ['applied' => true] + $plan;
+    }
+
+    public static function deleteFile(ToolContext $ctx, array $args): array
+    {
+        $submission = $ctx->submission();
+        $file = Repo::submissionFile()->get($ctx->requireInt('fileId'));
+        if (!$file || (int) $file->getData('submissionId') !== $submission->getId()) {
+            throw ToolError::notFound('File');
+        }
+        self::requireReadable($ctx, $submission, $file);
+        $stage = (int) $file->getData('fileStage');
+        if ($stage === SubmissionFile::SUBMISSION_FILE_PROOF) {
+            throw ToolError::invalid('galley_file', 'This is the file of a galley: use update_galley to replace it or delete_galley.');
+        }
+        if (!in_array(self::fileStageName($stage), self::UPLOAD_STAGES, true) || !in_array($stage, self::allowedStages($ctx, $submission, SubmissionFileAccessPolicy::SUBMISSION_FILE_ACCESS_MODIFY), true)) {
+            throw ToolError::denied('file_stage_not_allowed', 'The account may not delete files of this stage.');
+        }
+        $plan = ['submissionId' => $submission->getId(), 'fileId' => $file->getId(), 'name' => $file->getLocalizedData('name'), 'fileStage' => self::fileStageName($stage)];
+        if (!$ctx->confirmed()) {
+            return $ctx->preview("Delete the file {$plan['name']} ({$plan['fileStage']}) of submission {$submission->getId()}.", $plan);
+        }
+        Repo::submissionFile()->delete($file);
+        return ['applied' => true] + $plan;
+    }
+
     public static function createGalley(ToolContext $ctx, array $args): array
     {
         $context = $ctx->context();
         $submission = $ctx->submission();
         $publication = PublicationTools::publication($ctx, $submission);
-        $ctx->session->requireStageRole($context, $submission, WORKFLOW_STAGE_ID_PRODUCTION, ToolRegistry::EDITORS, 'Creating galleys');
-        if (!Repo::submission()->canEditRepresentations($publication, $ctx->session->user)) {
-            throw ToolError::denied('cannot_edit_galleys', 'The account may not change the galleys of this version (published, or no permission).');
-        }
+        self::requireGalleysEditable($ctx, $submission, $publication);
         $label = trim($ctx->requireString('label'));
         $locale = (string) ($ctx->arg('locale') ?: $submission->getData('locale'));
         $remote = trim((string) $ctx->arg('urlRemote', ''));
@@ -374,7 +546,7 @@ class FileTools
         }
         $fileName = $hasFile ? self::safeFileName($ctx->requireString('fileName')) : null;
         $genreId = $hasFile ? self::genreId($ctx, self::articleGenreId($context->getId())) : null;
-        $plan = ['publicationId' => $publication->getId(), 'label' => $label, 'locale' => $locale, 'file' => $fileName, 'urlRemote' => $remote ?: null, 'genreId' => $genreId];
+        $plan = ['publicationId' => $publication->getId(), 'label' => $label, 'locale' => $locale, 'file' => $fileName, 'urlRemote' => $remote ?: null, 'genreId' => $genreId] + PublicationTools::publishedWarning($publication);
         if (!$ctx->confirmed()) {
             return $ctx->preview("Add the galley \"{$label}\" to submission {$submission->getId()}.", $plan);
         }
