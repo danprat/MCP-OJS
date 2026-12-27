@@ -426,6 +426,18 @@ msgstr "Change email log date"
 msgid "plugins.generic.mcpOjs.tool.update_email_log_date.description"
 msgstr "Correct the date of a sent email log entry (email_log) of a submission (managers only)."
 
+msgid "plugins.generic.mcpOjs.tool.delete_event_log"
+msgstr "Delete activity log entry"
+
+msgid "plugins.generic.mcpOjs.tool.delete_event_log.description"
+msgstr "Delete for good one entry of the activity log of a submission."
+
+msgid "plugins.generic.mcpOjs.tool.delete_email_log"
+msgstr "Delete email log entry"
+
+msgid "plugins.generic.mcpOjs.tool.delete_email_log.description"
+msgstr "Delete for good one entry of the email log of a submission. Letters shown to the author disappear from their page."
+
 msgid "plugins.generic.mcpOjs.tool.record_decision"
 msgstr "Record decision"
 

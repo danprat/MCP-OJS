@@ -332,5 +332,47 @@ check('MCP audit log still records calls with logEvent=false and syncLogs=false'
       isinstance(db_data.get('audit'), dict) and db_data['audit'].get('logEvent') is False and db_data['audit'].get('syncLogs') is False,
       db_data.get('audit'))
 
+# --- 7. Deleting log entries ---
+full = lambda i: do('get_submission_history', submissionId=i, includeEmails=True, count=100)
+ids = lambda items: {i['logId'] for i in items}
+before = full(s2)
+foreign = full(other)
+state = do('get_submission', submissionId=s2)
+ev = before['items'][0]
+refused('role_required', 'delete_event_log', 'editor', submissionId=s2, logId=ev['logId'])
+refused('role_required', 'delete_event_log', 'author', submissionId=s2, logId=ev['logId'])
+refused('not_found', 'delete_event_log', submissionId=s2, logId=foreign['items'][0]['logId'])
+preview('delete_event_log', submissionId=s2, logId=ev['logId'])
+check('event log delete preview deletes nothing', ids(full(s2)['items']) == ids(before['items']))
+r_del = do('delete_event_log', submissionId=s2, logId=ev['logId'])
+check('delete_event_log returns the deleted entry', r_del['deleted'] and r_del['message'] == ev['message'], r_del)
+after = full(s2)
+check('delete_event_log removes that entry only', ids(after['items']) == ids(before['items']) - {ev['logId']} and ids(after['emailLogs']) == ids(before['emailLogs']))
+refused('not_found', 'delete_event_log', submissionId=s2, logId=ev['logId'])
+
+letter = next((e for e in before['emailLogs'] if e['eventType'] == 0x30000001), None)
+other_mail = next((e for e in before['emailLogs'] if e['eventType'] not in (0x30000001, 0x40000006)), None)
+check('the submission has a decision letter and another email', bool(letter and other_mail), before['emailLogs'])
+if letter and other_mail:
+    refused('role_required', 'delete_email_log', 'editor', submissionId=s2, logId=letter['logId'])
+    refused('not_found', 'delete_email_log', submissionId=s2, logId=foreign['emailLogs'][0]['logId'])
+    preview('delete_email_log', submissionId=s2, logId=letter['logId'])
+    check('email log delete preview deletes nothing', ids(full(s2)['emailLogs']) == ids(before['emailLogs']))
+    check('deleting another email has no warning', 'warning' not in do('delete_email_log', submissionId=s2, logId=other_mail['logId']))
+    check('deleting a decision letter warns about the page of the author', 'author' in do('delete_email_log', submissionId=s2, logId=letter['logId']).get('warning', ''))
+    check('delete_email_log removes those entries only', ids(full(s2)['emailLogs']) == ids(before['emailLogs']) - {letter['logId'], other_mail['logId']})
+check('deleting log entries leaves the submission as it was', do('get_submission', submissionId=s2) == state)
+db_check = subprocess.run([*PHP, '-r', f"""
+require 'tools/bootstrap.php';
+use Illuminate\\Support\\Facades\\DB;
+$rows = DB::table('mcp_ojs_audit')->where('submission_id', {s2})->whereIn('tool', ['delete_event_log', 'delete_email_log'])->where('result', 'success')->pluck('details')->all();
+echo json_encode(['orphans' => DB::table('event_log_settings')->where('log_id', {ev['logId']})->count(), 'audit' => array_map(fn ($d) => json_decode($d, true), $rows)]) . "\\n";
+"""], capture_output=True, text=True)
+db_lines = [l for l in db_check.stdout.splitlines() if l.startswith('{')]
+db_data = json.loads(db_lines[-1]) if db_lines else {}
+check('the settings of a deleted entry go with it', db_data.get('orphans') == 0, db_data)
+check('MCP audit log records each deletion by ID only',
+      len(db_data.get('audit', [])) == 3 and all(set(a) == {'journal', 'submissionId', 'logId'} for a in db_data['audit']), db_data)
+
 print(f'\n{passed} passed, {fails} failed')
 sys.exit(1 if fails else 0)

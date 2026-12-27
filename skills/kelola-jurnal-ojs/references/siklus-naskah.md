@@ -119,6 +119,8 @@ Hanya untuk **Journal Manager** atau **Site Admin**. Jalankan langsung dengan ak
 | Tanggal riwayat & tenggat review (ditugaskan, disetujui, selesai, dikonfirmasi, diingatkan, tenggat tanpa email) | `update_review_dates` (ambil `reviewAssignmentId` dari `list_reviews`) |
 | Tanggal Activity Log (`event_log`) | `update_event_log_date` (ambil `logId` dari `get_submission_history`) |
 | Tanggal Email Log (`email_log`) | `update_email_log_date` (ambil `logId` dari `get_submission_history` dengan `includeEmails: true`) |
+| **Menghapus** entri Activity Log | `delete_event_log` (`logId` dari `get_submission_history`) |
+| **Menghapus** entri Email Log | `delete_email_log` (`logId` dari `get_submission_history` dengan `includeEmails: true`) |
 | Tanggal terbit artikel atau edisi (`datePublished`) | `update_publication_metadata` atau `update_issue` |
 
 **Urutan kerja:**
@@ -139,9 +141,11 @@ Hanya untuk **Journal Manager** atau **Site Admin**. Jalankan langsung dengan ak
 - Format tanggal: `YYYY-MM-DD` (jam lama dipertahankan; jika hari ini, dibatasi ke waktu saat ini) atau `YYYY-MM-DD HH:MM:SS`. Tanggal masa depan ditolak untuk riwayat; hanya `dateResponseDue` dan `dateDue` yang boleh di masa depan.
 - Jaga urutan kronologis agar masuk akal: kirim ≤ kirim review ≤ review ≤ minta revisi ≤ unggah revisi (`createdAt` ≤ `updatedAt`, dan `updatedAt` berkas `review_revision` lebih baru daripada `dateDecided` keputusan minta revisi) ≤ terima ≤ terbit.
 - `syncLogs` (bawaan `true`) otomatis menyelaraskan entri `event_log`, `email_log`, dan komentar review (`submission_comments`) yang terkait; kirim `syncLogs: false` bila hanya ingin mengubah tanggal entitas utamanya.
-- `logEvent` (bawaan `false`): secara bawaan keempat tool tanggal tidak menambah baris `"dates changed"` di Activity Log naskah agar migrasi *back-issue* tetap bersih; kirim `logEvent: true` bila ingin mencatatnya di Activity Log OJS. Audit Log keamanan MCP (**Settings › MCP OJS › Audit log**) tetap mencatat setiap panggilan secara permanen dan tidak bisa diubah lewat MCP.
+- `logEvent` (bawaan `false`): secara bawaan keempat tool tanggal tidak menambah baris `"dates changed"` di Activity Log naskah agar migrasi *back-issue* tetap bersih; kirim `logEvent: true` bila ingin mencatatnya di Activity Log OJS. Audit Log keamanan MCP (**Settings › MCP OJS › Audit log**) tetap mencatat setiap panggilan dan tidak bisa diubah atau dihapus lewat MCP.
 - `update_review_dates` **tidak mengirim email** dan tidak mencantumkan nama reviewer di Activity Log (untuk perpanjangan tenggat yang ikut mengabari reviewer, pakai `update_review_assignment`). Tanggal riwayat review yang belum pernah terisi (`date_not_set`) tidak bisa diisi paksa: selesaikan dulu langkah alurnya.
 - `update_submission_dates` menolak pengubahan `dateSubmitted` pada draf (`not_submitted`) dan menjaga `dateLastActivity` tetap utuh bila tidak ikut diubah.
 - `update_event_log_date` dan `update_email_log_date` tidak menambah baris baru di Activity Log naskah, namun tetap tercatat di Audit Log keamanan MCP.
+- `delete_event_log` dan `delete_email_log` menghapus **permanen**, satu entri per panggilan. Hapus hanya entri yang ditunjuk pengguna. Kalau permintaannya umum ("bersihkan log-nya"), tampilkan dulu daftar entri yang akan dihapus (tanggal dan isinya) dan tunggu jawabannya: log adalah bukti proses editorial untuk akreditasi dan sengketa etik.
+- Menghapus log tidak membatalkan kejadiannya: keputusan, berkas, dan penugasan tetap ada, dan email yang sudah terkirim tidak tertarik kembali. Kalau `delete_email_log` mengembalikan `warning`, surat keputusan itu hilang dari halaman penulis (atau pesan penolakan reviewer hilang dari halaman review). Sampaikan ke pengguna sebelum menghapus. Token tanpa konfirmasi langsung menghapus dan baru memberi `warning` sesudahnya, jadi periksa dulu `subject` di riwayat.
 
-Keenam tool koreksi tanggal dan log ini ada sejak MCP OJS **5.5.1.0**, pada token yang dibuat sesudahnya (dan dicentang saat membuat token). Kalau tidak ada di daftar tools, arahkan pengguna membuat token baru setelah upgrade.
+Kedua tool hapus log ada sejak MCP OJS **5.5.2.0**. Keenam tool koreksi tanggal dan log ini ada sejak MCP OJS **5.5.1.0**, pada token yang dibuat sesudahnya (dan dicentang saat membuat token). Kalau tidak ada di daftar tools, arahkan pengguna membuat token baru setelah upgrade.
