@@ -56,6 +56,7 @@ class ToolRegistry
                 ImpersonationTools::definitions(),
                 TaskTools::definitions(),
                 SubmissionTools::definitions(),
+                DateTools::definitions(),
                 WorkflowTools::definitions(),
                 ReviewTools::definitions(),
                 ReviewerTools::definitions(),

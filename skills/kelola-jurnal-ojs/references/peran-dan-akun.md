@@ -22,6 +22,8 @@ Kalau `contributors` tidak punya kolom `affiliations` (sebelum MCP OJS 5.4.2.1):
 
 Kedua tool terakhir ada sejak MCP OJS 5.4.2.0 dan hanya pada token yang dibuat sesudahnya. Kalau tidak ada, jangan membuat draf karena tidak bisa diselesaikan dari sini; minta naskahnya dikirim di web.
 
+**Kalau pengguna menyebut kapan kejadiannya** ("dikirim lewat WA 24 September", "ulasannya masuk 20 Oktober"), betulkan tanggalnya setelah datanya masuk: baca `proses-di-luar-ojs.md`.
+
 **Memasukkan ulasan yang dikirim reviewer lewat email atau WhatsApp:** `reviewer_respond_request` (accept), lalu `reviewer_submit_review`. Pakai kata-kata reviewer apa adanya, dan pisahkan `commentsForAuthor` dari `commentsForEditor`. Bagian yang tidak jelas rahasia atau tidak, masukkan ke `commentsForEditor` dan sebutkan di laporan, karena yang sudah dibaca penulis tidak bisa ditarik. `saveDraft: true` menyimpannya tanpa mengirim, dan sebaiknya dipakai kalau masih ada yang ditunggu, karena ulasan yang sudah dikirim tidak bisa diubah.
 
 **Berkas dari reviewer** terbaca penulis beserta namanya. Pada review tertutup, unggah dengan nama netral (`--nama catatan-reviewer.docx`), dan periksa dulu apakah nama reviewer ada di isi, komentar, atau properti berkasnya. Kalau ada, jangan dilampirkan untuk penulis: minta versi tanpa nama, atau pakai `viewable=false` supaya hanya editor yang melihat.

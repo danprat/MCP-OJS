@@ -12,6 +12,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 import urllib.request
 
 BASE = os.environ.get('OJS_BASE', 'http://localhost/index.php').rstrip('/')
@@ -205,6 +206,67 @@ do('update_journal_settings', enableDois=bool(settings.get('enableDois')), doiPr
 
 r = call('author_update_metadata', 'author', submissionId=sid, title={'en': 'By the author'})
 check('an author still cannot change a published article', r['isError'] and 'By the author' not in public(f'view/{sid}').decode(), r['structuredContent'])
+
+# Dates of work done outside OJS
+# With credentials of its own: each one has 120 calls a minute.
+T = token('noconfirm', 'impersonate')
+C = token('impersonate')
+year = int(do('get_submission', submissionId=sid)['dateSubmitted'][:4]) - 1
+late = do('author_create_submission', 'author', submit=True, files=[{'fileName': 'm.txt', 'contentBase64': b64('x')}], **article)['submissionId']
+do('record_decision', submissionId=late, decision='send_to_review')
+review = do('assign_reviewer', submissionId=late, reviewerId=reviewer['userId'], sendEmail=False)['reviewAssignmentId']
+do('reviewer_respond_request', 'reviewer', reviewAssignmentId=review, decision='accept')
+why = {'submissionId': late, 'reason': 'Received by <b>email</b> from the person'}
+history = lambda: do('get_submission_history', submissionId=late)['items']
+workflow = lambda: do('get_submission_workflow', submissionId=late)
+submitted = lambda: do('get_submission', submissionId=late)['dateSubmitted']
+row = lambda: next(a for r in do('list_reviews', submissionId=late)['rounds'] for a in r.get('reviews', r.get('assignments', [])))
+decisions = lambda: {d['decision']: d for d in workflow()['decisions']}
+opening = decisions()['send_to_review']['decisionId']
+today, log = submitted(), history()
+refused('no_date', 'correct_date', event='review_completed', reviewAssignmentId=review, date=f'{year}-10-20', **why)
+do('reviewer_submit_review', 'reviewer', reviewAssignmentId=review, recommendation='revisions_required', commentsForAuthor='Explain.')
+do('record_decision', submissionId=late, decision='request_revisions')
+time.sleep(1.1)  # OJS compares the revision with the decision by the second.
+do('author_upload_revision', 'author', submissionId=late, fileName='r.txt', contentBase64=b64('r'))
+state = lambda: (workflow()['stage'], workflow()['status'], [r['status'] for r in workflow()['reviewRounds']], [d['decision'] for d in workflow()['decisions']])
+before, log = state(), history()
+
+refused('role_required', 'correct_date', 'editor', event='submitted', date=f'{year}-09-24', **why)
+refused('invalid_date', 'correct_date', event='submitted', date='2025-02-30', **why)
+refused('invalid_date', 'correct_date', event='submitted', date=f'{year + 3}-01-01', **why)
+refused('nothing_to_change', 'correct_date', event='submitted', date=today[:10], **why)
+refused('reason_required', 'correct_date', submissionId=late, event='submitted', date=f'{year}-09-24', reason='<p></p> late')
+refused('invalid_argument', 'correct_date', event='published', date=f'{year}-09-24', **why)
+refused('not_found', 'correct_date', event='decision', decisionId=999999999, date=f'{year}-09-24', **why)
+refused('not_found', 'correct_date', event='review_assigned', reviewAssignmentId=999999999, date=f'{year}-09-24', **why)
+refused('out_of_order', 'correct_date', event='review_completed', reviewAssignmentId=review, date=f'{year}-10-20', **why)
+refused('out_of_order', 'correct_date', event='decision', decisionId=opening, date=f'{year}-10-01', **why)
+preview('correct_date', event='submitted', date=f'{year}-09-24', **why)
+check('none of these changed a date or the log', submitted() == today and history() == log, submitted())
+
+do('correct_date', event='submitted', date=f'{year}-09-24', **why)
+check('the submission has the day it was received, and its time', submitted() == f'{year}-09-24' + today[10:], submitted())
+steps = (('decision', {'decisionId': opening}, '10-01'), ('review_assigned', {'reviewAssignmentId': review}, '10-01'), ('review_answered', {'reviewAssignmentId': review}, '10-03'),
+         ('review_completed', {'reviewAssignmentId': review}, '10-20'), ('decision', {'decisionId': decisions()['request_revisions']['decisionId']}, '10-22'))
+for event, ident, day in steps:
+    do('correct_date', event=event, date=f'{year}-{day}', **ident, **why)
+dates = [submitted(), decisions()['send_to_review']['dateDecided'], row()['dateAssigned'], row()['dateCompleted'], decisions()['request_revisions']['dateDecided']]
+check('the whole cycle has its real dates, in order', [d[:10] for d in dates] == [f'{year}-{d}' for d in ('09-24', '10-01', '10-01', '10-20', '10-22')] and dates == sorted(dates) and dates[1] < dates[2], dates)
+check('the submission is where it was', state() == before, (before, state()))
+refused('out_of_order', 'correct_date', event='submitted', date=f'{year}-10-05', **why)
+new = [i for i in history() if i not in log]
+check('the log has one entry for each, with from, to, who and why', len(new) == 6 and all('corrected from' in i['message'] and 'Received by email from the person' in i['message'] and '<' not in i['message'] and i['user'] for i in new), new)
+check('without the name of the reviewer', not any(family in i['message'] for i in new), new)
+check('and keeps every entry it had', all(i in history() for i in log), history())
+
+preview('add_history_note', submissionId=late, note='Reminder by phone')
+do('add_history_note', submissionId=late, note='Extension agreed by <i>phone</i>', date=f'{year}-10-10')
+check('a note says when it happened and is dated now', any(i['message'] == f'Note, {year}-10-10: Extension agreed by phone' and int(i['date'][:4]) > year for i in history()), history()[:2])
+refused('invalid_date', 'add_history_note', submissionId=late, note='x', date=f'{year + 3}-01-01')
+draft = do('author_create_submission', 'author', submit=False, **article)['submissionId']
+refused('not_submitted', 'correct_date', submissionId=draft, event='submitted', date=f'{year}-09-24', reason=why['reason'])
+do('delete_draft_submission', submissionId=draft)
 
 print(f'\n{passed} passed, {fails} failed')
 sys.exit(1 if fails else 0)

@@ -42,6 +42,8 @@ Error berisi `error` dan `message`; pesannya biasanya sudah menyebut perbaikanny
 | `file_too_large` | Lebih besar dari batas plugin. Unggah lewat web |
 | `invalid_genre` | Nomor jenis berkas berbeda di tiap jurnal; ambil dari `get_journal`, atau hilangkan |
 | `invalid_locale` | Bahasanya belum aktif untuk naskah di jurnal ini, atau kodenya salah (`id`, bukan `id_ID`). Lihat bagian bahasa naskah |
+| `reason_required` | Koreksi tanggal butuh alasan yang jelas: lewat apa kejadiannya dan apa buktinya |
+| `out_of_order` | Tanggalnya melangkahi kejadian lain yang disebut di pesannya. Betulkan yang lebih awal dulu |
 | `cannot_publish` | Ada syarat terbit yang kurang, disebut di pesannya |
 | `published` | Edisi yang sudah terbit tidak bisa dihapus; betulkan dengan `update_issue`. Untuk artikel di plugin sebelum 5.4.3.0: versi terbit terkunci, pakai `create_publication_version` |
 | `reviewer_name_in_file_name` | Nama berkas memuat nama reviewer. Ganti nama berkasnya (`--nama`) dan periksa isinya |
