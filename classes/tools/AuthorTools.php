@@ -42,6 +42,7 @@ use PKP\submission\reviewRound\ReviewRound;
 use PKP\submission\reviewRound\ReviewRoundDAO;
 use PKP\submission\SubmissionCommentDAO;
 use PKP\submissionFile\SubmissionFile;
+use PKP\user\User;
 use PKP\userGroup\UserGroup;
 
 class AuthorTools
@@ -486,7 +487,7 @@ class AuthorTools
             'filesCount' => count($files),
             'submit' => $submit,
         ];
-        $contributors = array_map(fn ($c) => self::contributorData($c, $locale), array_values($contributors));
+        $contributors = array_map(fn ($c) => self::contributorData($c, $locale, $user), array_values($contributors));
         $fileParams = [];
         foreach ($files as $f) {
             if (!is_array($f) || empty($f['fileName']) || empty($f['contentBase64'])) {
@@ -569,7 +570,7 @@ class AuthorTools
      *
      * @return array{data: array, primaryContact: bool}
      */
-    protected static function contributorData(mixed $c, string $locale): array
+    protected static function contributorData(mixed $c, string $locale, User $user): array
     {
         if (!is_array($c) || empty($c['givenName']) || empty($c['email'])) {
             throw ToolError::invalid('invalid_contributor', 'Each contributor needs "givenName" and "email".');
@@ -578,14 +579,19 @@ class AuthorTools
         if ($country !== '' && Locale::getCountries()->getByAlpha2($country) === null) {
             throw ToolError::invalid('invalid_contributor', '"country" must be a two-letter code (ISO 3166-1), e.g. ID.');
         }
+        $email = trim((string) $c['email']);
+        if ($country === '' && strcasecmp($email, (string) $user->getEmail()) === 0) {
+            $country = (string) $user->getCountry();
+        }
         $name = fn (mixed $value): array => is_array($value) ? $value : [$locale => (string) $value];
         return [
             'primaryContact' => !empty($c['primaryContact']),
             'data' => array_filter([
                 'givenName' => $name($c['givenName']),
                 'familyName' => isset($c['familyName']) ? $name($c['familyName']) : null,
-                'email' => trim((string) $c['email']),
-                // Left empty when not given, as OJS does: a guess would end up in the published metadata.
+                'email' => $email,
+                // The submitter's own comes from the account. Otherwise left empty when not given, as OJS
+                // does: a guess would end up in the published metadata.
                 'country' => $country ?: null,
                 'orcid' => $c['orcid'] ?? null,
             ], fn ($v) => $v !== null),

@@ -111,10 +111,13 @@ check('a complete submission gets its preview', r.get('preview') is True, r)
 check('and none of these created a submission', last() == before, (before, last()))
 
 # The country of a contributor is what was given, never a guess
+account = next(u['userId'] for u in do('search_users', search='author@example.org')['items'] if u['email'] == 'author@example.org')
+do('update_user', userId=account, country='BR')
 sid = do('author_create_submission', 'author', submit=True, contributors=[
+    {'givenName': 'Augusto', 'email': 'Author@example.org'},
     {'givenName': 'Ani', 'email': 'ani@example.org'}, {'givenName': 'Budi', 'email': 'budi@example.org', 'country': 'id'}], **article)['submissionId']
 countries = {a['fullName']: a.get('country') for a in do('get_submission', submissionId=sid)['publication']['authors']}
-check('no country is made up', countries == {'Ani': None, 'Budi': 'ID'}, countries)
+check('no country is made up; the one of the submitter comes from the account', countries == {'Augusto': 'BR', 'Ani': None, 'Budi': 'ID'}, countries)
 
 sid = do('author_create_submission', 'author', submit=True, **article)['submissionId']
 found = has('a submission without editor waits for the manager', None, 'submissions_without_editor')
