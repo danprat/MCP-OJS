@@ -97,7 +97,7 @@ class ReviewTools
             new ToolDefinition(
                 'search_reviewers',
                 'Search reviewers',
-                'Reviewers of the journal with their workload and history (active and completed reviews, declined, average days, last assignment, rating) and review interests. Excludes people already reviewing the submission when submissionId is given.',
+                'Reviewers of the journal with their workload and history (active, overdue and completed reviews, declined, average days, last assignment, rating) and review interests. Excludes people already reviewing the submission when submissionId is given.',
                 'review',
                 ['properties' => [
                     'search' => ['type' => 'string', 'description' => 'Name, email, affiliation or interest.'],
@@ -362,10 +362,25 @@ class ReviewTools
         }
         $total = $collector->getCount();
         $items = [];
-        foreach ($collector->limit($count)->offset($offset)->getMany() as $user) {
+        $users = $collector->limit($count)->offset($offset)->getMany()->all();
+        $overdue = [];
+        if ($users) {
+            $assignments = Repo::reviewAssignment()->getCollector()
+                ->filterByContextIds([$context->getId()])
+                ->filterByReviewerIds(array_values(array_map(fn ($u) => (int) $u->getId(), $users)))
+                ->filterByIsIncomplete(true)
+                ->getMany();
+            foreach ($assignments as $assignment) {
+                if (TaskTools::isOverdue($assignment)) {
+                    $overdue[(int) $assignment->getReviewerId()] = ($overdue[(int) $assignment->getReviewerId()] ?? 0) + 1;
+                }
+            }
+        }
+        foreach ($users as $user) {
             $items[] = array_filter(Formatter::user($user) + [
                 'interests' => Repo::userInterest()->getInterestsString($user) ?: null,
                 'activeReviews' => (int) $user->getData('incompleteCount'),
+                'overdueReviews' => $overdue[(int) $user->getId()] ?? 0,
                 'completedReviews' => (int) $user->getData('completeCount'),
                 'declinedReviews' => (int) $user->getData('declinedCount'),
                 'cancelledReviews' => (int) $user->getData('cancelledCount'),

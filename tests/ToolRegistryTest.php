@@ -104,7 +104,7 @@ class ToolRegistryTest extends PKPTestCase
             'invite_user', 'update_journal_settings', 'set_publication_fee_status', 'deposit_dois', 'list_payments',
             'whoami', 'login_as', 'logout_as',
             'reviewer_list_assignments', 'reviewer_get_assignment', 'reviewer_get_file', 'reviewer_respond_request', 'reviewer_upload_attachment', 'reviewer_submit_review',
-            'author_list_submissions', 'author_get_submission', 'author_create_submission', 'author_upload_revision', 'author_get_file', 'author_update_metadata'] as $name) {
+            'author_list_submissions', 'author_get_submission', 'author_create_submission', 'author_upload_submission_file', 'author_submit_submission', 'author_upload_revision', 'author_get_file', 'author_update_metadata'] as $name) {
             $this->assertNotNull(ToolRegistry::get($name), $name);
         }
     }

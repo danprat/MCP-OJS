@@ -36,6 +36,14 @@ def do(name, who=None, **args):
     return r['structuredContent']
 
 
+def refused(name, error, token=None, **args):
+    """Call a tool as the author that must be refused with this error; returns the answer."""
+    r = rpc(token or T, 'tools/call', {'name': name, 'arguments': {'journal': J, 'actAs': 'author', **args}})
+    data = r['structuredContent']
+    check(f'{name} is refused: {error}', r['isError'] and data.get('error') == error, data)
+    return data
+
+
 def tasks(who=None):
     """The tasks of a person about the submission under test: {task: item + priority and nextTools}."""
     return {g['task']: {**g, **i} for g in do('get_my_tasks', who, limit=50)['tasks'] for i in g['items'] if i['submissionId'] == sid}
@@ -64,6 +72,49 @@ article = {'sectionId': journal['sections'][0]['sectionId'], 'title': {'en': 'Ta
 sid = do('author_create_submission', 'author', submit=False, **article)['submissionId']
 has('a draft waits for its author', 'author', 'drafts_to_finish')
 has('a draft is nothing to the manager', None)
+refused('author_upload_revision', 'not_in_review', submissionId=sid, fileName='v2.txt', contentBase64=b64('x'))
+
+# A draft without files: say what is missing, add the file, submit
+bare = {k: v for k, v in article.items() if k != 'files'}
+sid = do('author_create_submission', 'author', submit=False, **bare)['submissionId']
+found = has('a draft without files waits too', 'author', 'drafts_to_finish')
+check('with the tools that finish it', {'author_upload_submission_file', 'author_submit_submission'} <= set(found['drafts_to_finish']['nextTools']), found)
+data = refused('author_submit_submission', 'validation_failed', submissionId=sid)
+check('and names the missing file', 'files' in data.get('details', {}), data)
+refused('author_upload_submission_file', 'invalid_genre', submissionId=sid, fileName='m.txt', contentBase64=b64('x'), genreId=999999)
+C = setup('credential', 'manager', 'CI tasks confirm', J, 'all', 'impersonate')['token']
+upload = {'submissionId': sid, 'fileName': 'm.txt', 'contentBase64': b64('Manuscript.')}
+files = lambda: [f['name'] for f in do('list_submission_files', submissionId=sid)['files']]
+r = rpc(C, 'tools/call', {'name': 'author_upload_submission_file', 'arguments': {'journal': J, 'actAs': 'author', **upload}})['structuredContent']
+check('the preview of the upload adds nothing', r.get('preview') is True and files() == [], r)
+do('author_upload_submission_file', 'author', **upload)
+check('the file is in the draft', files() == ['m.txt'], files())
+r = rpc(C, 'tools/call', {'name': 'author_submit_submission', 'arguments': {'journal': J, 'actAs': 'author', 'submissionId': sid}})['structuredContent']
+check('the preview of the submission lists the files and submits nothing', r.get('preview') is True and r['plan']['files'] == ['m.txt'] and 'drafts_to_finish' in tasks('author'), r)
+r = rpc(T, 'tools/call', {'name': 'author_submit_submission', 'arguments': {'journal': J, 'actAs': 'editor', 'submissionId': sid}})
+check('nobody else submits it', r['isError'], r['structuredContent'])
+do('author_submit_submission', 'author', submissionId=sid)
+has('the submitted draft waits for an editor', None, 'submissions_without_editor')
+refused('author_submit_submission', 'already_submitted', submissionId=sid)
+refused('author_upload_submission_file', 'already_submitted', **upload)
+
+# What OJS would refuse is refused before the preview, and a preview creates nothing
+last = lambda: max(i['submissionId'] for i in do('author_list_submissions', 'author', includeIncomplete=True, count=100)['items'])
+before = last()
+data = refused('author_create_submission', 'validation_failed', C, submit=True, **bare)
+check('the preview names the missing file', 'files' in data.get('details', {}), data)
+data = refused('author_create_submission', 'validation_failed', C, submit=True, **{k: v for k, v in article.items() if k != 'abstract'})
+check('the preview names the missing abstract, not the file', list(data.get('details', {})) == ['abstract'], data)
+refused('author_create_submission', 'invalid_contributor', C, submit=True, contributors=[{'givenName': 'Ani', 'email': 'ani@example.org', 'country': 'Indonesia'}], **article)
+r = rpc(C, 'tools/call', {'name': 'author_create_submission', 'arguments': {'journal': J, 'actAs': 'author', 'submit': True, **article}})['structuredContent']
+check('a complete submission gets its preview', r.get('preview') is True, r)
+check('and none of these created a submission', last() == before, (before, last()))
+
+# The country of a contributor is what was given, never a guess
+sid = do('author_create_submission', 'author', submit=True, contributors=[
+    {'givenName': 'Ani', 'email': 'ani@example.org'}, {'givenName': 'Budi', 'email': 'budi@example.org', 'country': 'id'}], **article)['submissionId']
+countries = {a['fullName']: a.get('country') for a in do('get_submission', submissionId=sid)['publication']['authors']}
+check('no country is made up', countries == {'Ani': None, 'Budi': 'ID'}, countries)
 
 sid = do('author_create_submission', 'author', submit=True, **article)['submissionId']
 found = has('a submission without editor waits for the manager', None, 'submissions_without_editor')
@@ -86,8 +137,11 @@ check('not overdue, without the authors', found['review_requests_to_answer']['ov
 
 setup('review-response-due', review, day(0))
 has('due today is still on time', 'editor')
+on_time = next(r['overdueReviews'] for r in do('search_reviewers', search='reviewer')['items'] if r['userId'] == reviewer)
 setup('review-response-due', review, day(-3))
 found = has('a late answer waits for the editor', 'editor', 'overdue_reviews')
+late = lambda: next(r['overdueReviews'] for r in do('search_reviewers', search='reviewer')['items'] if r['userId'] == reviewer)
+check('search_reviewers counts it', late() == on_time + 1, (on_time, late()))
 check('with the reviewer, the date and the reminder tool', found['overdue_reviews']['late'] == 'response' and found['overdue_reviews']['reviewAssignmentId'] == review
       and found['overdue_reviews']['reviewer'] and 'remind_reviewer' in found['overdue_reviews']['nextTools'], found)
 found = tasks('reviewer')

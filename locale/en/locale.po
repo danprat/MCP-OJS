@@ -1104,6 +1104,18 @@ msgstr "Create submission"
 msgid "plugins.generic.mcpOjs.tool.author_create_submission.description"
 msgstr "Create a new submission as the active author (with optional files and contributors) and submit or save as draft."
 
+msgid "plugins.generic.mcpOjs.tool.author_upload_submission_file"
+msgstr "Add file to draft"
+
+msgid "plugins.generic.mcpOjs.tool.author_upload_submission_file.description"
+msgstr "Add a manuscript file to a submission the author has not submitted yet."
+
+msgid "plugins.generic.mcpOjs.tool.author_submit_submission"
+msgstr "Submit draft"
+
+msgid "plugins.generic.mcpOjs.tool.author_submit_submission.description"
+msgstr "Submit a draft of the author to the journal, after the checks of OJS."
+
 msgid "plugins.generic.mcpOjs.tool.author_upload_revision"
 msgstr "Upload revision"
 

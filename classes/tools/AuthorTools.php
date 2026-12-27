@@ -30,6 +30,7 @@ use APP\submission\Submission;
 use PKP\core\Core;
 use PKP\core\PKPApplication;
 use PKP\db\DAORegistry;
+use PKP\facades\Locale;
 use PKP\log\event\PKPSubmissionEventLogEntry;
 use PKP\notification\Notification;
 use PKP\observers\events\MetadataChanged;
@@ -121,7 +122,7 @@ class AuthorTools
                                 'givenName' => $multilingual,
                                 'familyName' => $multilingual,
                                 'email' => ['type' => 'string'],
-                                'country' => ['type' => 'string'],
+                                'country' => ['type' => 'string', 'description' => 'Two-letter code (ISO 3166-1), e.g. ID. Leave out if not known.'],
                                 'orcid' => ['type' => 'string'],
                                 'primaryContact' => ['type' => 'boolean'],
                             ],
@@ -144,6 +145,31 @@ class AuthorTools
                 ], 'required' => ['sectionId', 'title']],
                 ToolRegistry::AUTHORS,
                 self::createSubmission(...),
+                write: true,
+            ),
+            new ToolDefinition(
+                'author_upload_submission_file',
+                'Add file to draft',
+                'Add a manuscript file to a submission the author has not submitted yet (a draft of author_create_submission with submit=false, or one started on the web). Submit it with author_submit_submission. For a revision asked by the editor use author_upload_revision.',
+                'author',
+                ['properties' => [
+                    'submissionId' => $submissionId,
+                    'fileName' => ['type' => 'string', 'description' => 'Name with extension, e.g. manuscript.docx'],
+                    'contentBase64' => ['type' => 'string'],
+                    'genreId' => ['type' => 'integer', 'description' => 'Default the journal\'s Article Text genre.'],
+                ], 'required' => ['submissionId', 'fileName', 'contentBase64']],
+                ToolRegistry::AUTHORS,
+                self::uploadDraftFile(...),
+                write: true,
+            ),
+            new ToolDefinition(
+                'author_submit_submission',
+                'Submit draft',
+                'Submit a draft of the author to the journal, as the last step of the submission wizard: OJS checks it first and says what is missing (files, abstract, required metadata), and the editors and authors are notified.',
+                'author',
+                ['properties' => ['submissionId' => $submissionId], 'required' => ['submissionId']],
+                ToolRegistry::AUTHORS,
+                self::submitDraft(...),
                 write: true,
             ),
             new ToolDefinition(
@@ -460,6 +486,22 @@ class AuthorTools
             'filesCount' => count($files),
             'submit' => $submit,
         ];
+        $contributors = array_map(fn ($c) => self::contributorData($c, $locale), array_values($contributors));
+        $fileParams = [];
+        foreach ($files as $f) {
+            if (!is_array($f) || empty($f['fileName']) || empty($f['contentBase64'])) {
+                throw ToolError::invalid('invalid_file', 'Each file needs "fileName" and "contentBase64".');
+            }
+            $fileParams[] = [
+                'name' => FileTools::safeFileName((string) $f['fileName']),
+                'content' => (string) $f['contentBase64'],
+                'genreId' => self::checkedGenreId($context->getId(), isset($f['genreId']) ? (int) $f['genreId'] : null),
+            ];
+        }
+        $pubData = self::newPublicationData($ctx, $title, $sectionId, $locale);
+        if ($submit) {
+            self::requireComplete(self::validateNew($ctx, $pubData, $contributors, array_column($fileParams, 'genreId')));
+        }
         if (!$ctx->confirmed()) {
             return $ctx->preview(($submit ? 'Create and submit' : 'Save draft') . ' manuscript in section "' . $section->getLocalizedTitle() . '".', $plan);
         }
@@ -474,25 +516,6 @@ class AuthorTools
             'commentsForTheEditors' => $ctx->arg('commentsForTheEditors') !== null ? (string) $ctx->arg('commentsForTheEditors') : null,
         ]);
 
-        $pubData = [
-            'title' => $title,
-            'sectionId' => $sectionId,
-            'locale' => $locale,
-            'version' => 1,
-            'status' => Submission::STATUS_QUEUED,
-        ];
-        foreach (['subtitle', 'abstract'] as $field) {
-            if (is_array($ctx->arg($field))) {
-                $pubData[$field] = $ctx->arg($field);
-            }
-        }
-        if (is_array($ctx->arg('keywords'))) {
-            $out = [];
-            foreach ($ctx->arg('keywords') as $loc => $terms) {
-                $out[$loc] = array_values(array_map(fn ($t) => ['name' => trim((string) $t)], array_filter((array) $terms, fn ($t) => is_scalar($t) && trim((string) $t) !== '')));
-            }
-            $pubData['keywords'] = $out;
-        }
         $publication = Repo::publication()->newDataObject($pubData);
         $submissionId = Repo::submission()->add($submission, $publication, $context);
         $submission = Repo::submission()->get($submissionId);
@@ -506,22 +529,14 @@ class AuthorTools
             $primaryContactId = Repo::author()->add($author);
         } else {
             foreach ($contributors as $idx => $c) {
-                if (!is_array($c) || empty($c['givenName']) || empty($c['email'])) {
-                    throw ToolError::invalid('invalid_contributor', 'Each contributor needs "givenName" and "email".');
-                }
-                $author = Repo::author()->newDataObject(array_filter([
+                $author = Repo::author()->newDataObject($c['data'] + [
                     'publicationId' => $publication->getId(),
                     'userGroupId' => $authorGroup->id,
-                    'givenName' => is_array($c['givenName']) ? $c['givenName'] : [$locale => (string) $c['givenName']],
-                    'familyName' => isset($c['familyName']) ? (is_array($c['familyName']) ? $c['familyName'] : [$locale => (string) $c['familyName']]) : null,
-                    'email' => trim((string) $c['email']),
-                    'country' => $c['country'] ?? ($user->getCountry() ?: 'US'),
-                    'orcid' => $c['orcid'] ?? null,
                     'includeInBrowse' => true,
                     'seq' => $idx,
-                ], fn ($v) => $v !== null));
+                ]);
                 $aid = Repo::author()->add($author);
-                if (!empty($c['primaryContact']) || $primaryContactId === null) {
+                if ($c['primaryContact'] || $primaryContactId === null) {
                     $primaryContactId = $aid;
                 }
             }
@@ -530,49 +545,13 @@ class AuthorTools
         Repo::stageAssignment()->build($submissionId, $authorGroup->id, $user->getId(), false, true);
 
         $uploadedFileIds = [];
-        foreach ($files as $f) {
-            if (!is_array($f) || empty($f['fileName']) || empty($f['contentBase64'])) {
-                throw ToolError::invalid('invalid_file', 'Each file needs "fileName" and "contentBase64".');
-            }
-            $fileName = FileTools::safeFileName((string) $f['fileName']);
-            $genreId = isset($f['genreId']) ? (int) $f['genreId'] : FileTools::articleGenreId($context->getId());
-            $uploadedFileIds[] = FileTools::store($ctx, $submission, (string) $f['contentBase64'], $fileName, array_filter([
-                'fileStage' => SubmissionFile::SUBMISSION_FILE_SUBMISSION,
-                'genreId' => $genreId,
-            ], fn ($v) => $v !== null));
+        foreach ($fileParams as $f) {
+            $uploadedFileIds[] = self::storeSubmissionFile($ctx, $submission, $f['name'], $f['content'], $f['genreId']);
         }
 
         $submission = Repo::submission()->get($submissionId);
         if ($submit) {
-            $errors = Repo::submission()->validateSubmit($submission, $context);
-            if ($errors) {
-                throw ToolError::invalid('validation_failed', 'OJS refused submission: ' . WorkflowTools::flattenErrors($errors), $errors);
-            }
-            if (method_exists(Repo::submission(), 'submit')) {
-                Repo::submission()->submit($submission, $context);
-            } else {
-                Repo::submission()->edit($submission, [
-                    'submissionProgress' => '',
-                    'dateSubmitted' => $now,
-                    'dateLastActivity' => $now,
-                ]);
-                Repo::eventLog()->add(Repo::eventLog()->newDataObject([
-                    'assocType' => PKPApplication::ASSOC_TYPE_SUBMISSION,
-                    'assocId' => $submissionId,
-                    'eventType' => PKPSubmissionEventLogEntry::SUBMISSION_LOG_SUBMISSION_SUBMIT,
-                    'userId' => $user->getId(),
-                    'message' => 'submission.event.submissionSubmitted',
-                    'isTranslated' => false,
-                    'dateLogged' => $now,
-                ]));
-                (new NotificationManager())->updateNotification(
-                    Application::get()->getRequest(),
-                    [Notification::NOTIFICATION_TYPE_EDITOR_ASSIGN],
-                    null,
-                    Application::ASSOC_TYPE_SUBMISSION,
-                    $submissionId
-                );
-            }
+            self::submitToJournal($ctx, $submission);
         } else {
             Repo::submission()->edit($submission, ['submissionProgress' => 'start', 'dateLastActivity' => $now]);
         }
@@ -583,6 +562,194 @@ class AuthorTools
             'submitted' => $submit,
             'fileIds' => $uploadedFileIds,
         ] + $plan;
+    }
+
+    /**
+     * A contributor of author_create_submission, checked before anything is created.
+     *
+     * @return array{data: array, primaryContact: bool}
+     */
+    protected static function contributorData(mixed $c, string $locale): array
+    {
+        if (!is_array($c) || empty($c['givenName']) || empty($c['email'])) {
+            throw ToolError::invalid('invalid_contributor', 'Each contributor needs "givenName" and "email".');
+        }
+        $country = strtoupper(trim((string) ($c['country'] ?? '')));
+        if ($country !== '' && Locale::getCountries()->getByAlpha2($country) === null) {
+            throw ToolError::invalid('invalid_contributor', '"country" must be a two-letter code (ISO 3166-1), e.g. ID.');
+        }
+        $name = fn (mixed $value): array => is_array($value) ? $value : [$locale => (string) $value];
+        return [
+            'primaryContact' => !empty($c['primaryContact']),
+            'data' => array_filter([
+                'givenName' => $name($c['givenName']),
+                'familyName' => isset($c['familyName']) ? $name($c['familyName']) : null,
+                'email' => trim((string) $c['email']),
+                // Left empty when not given, as OJS does: a guess would end up in the published metadata.
+                'country' => $country ?: null,
+                'orcid' => $c['orcid'] ?? null,
+            ], fn ($v) => $v !== null),
+        ];
+    }
+
+    protected static function newPublicationData(ToolContext $ctx, array $title, int $sectionId, string $locale): array
+    {
+        $data = ['title' => $title, 'sectionId' => $sectionId, 'locale' => $locale, 'version' => 1, 'status' => Submission::STATUS_QUEUED];
+        foreach (['subtitle', 'abstract'] as $field) {
+            if (is_array($ctx->arg($field))) {
+                $data[$field] = $ctx->arg($field);
+            }
+        }
+        if (is_array($ctx->arg('keywords'))) {
+            $data['keywords'] = [];
+            foreach ($ctx->arg('keywords') as $loc => $terms) {
+                $data['keywords'][$loc] = array_values(array_map(fn ($t) => ['name' => trim((string) $t)], array_filter((array) $terms, fn ($t) => is_scalar($t) && trim((string) $t) !== '')));
+            }
+        }
+        return $data;
+    }
+
+    protected static function checkedGenreId(int $contextId, ?int $genreId): ?int
+    {
+        if ($genreId === null) {
+            return FileTools::articleGenreId($contextId);
+        }
+        if (!DAORegistry::getDAO('GenreDAO')->getById($genreId, $contextId)) {
+            throw ToolError::invalid('invalid_genre', 'File type (genreId) not found in this journal.');
+        }
+        return $genreId;
+    }
+
+    /**
+     * What OJS would refuse in a submission that does not exist yet, so the preview does not promise
+     * something that fails after the person approves. Nothing is saved.
+     */
+    protected static function validateNew(ToolContext $ctx, array $pubData, array $contributors, array $genreIds): array
+    {
+        $context = $ctx->context();
+        // IDs of no row: checks that look in the database find nothing.
+        $publication = Repo::publication()->newDataObject($pubData + ['id' => -1, 'submissionId' => -1]);
+        $submission = Repo::submission()->newDataObject([
+            'id' => -1,
+            'contextId' => $context->getId(),
+            'locale' => $pubData['locale'],
+            'status' => Submission::STATUS_QUEUED,
+            'submissionProgress' => 'review',
+            'currentPublicationId' => -1,
+            'publications' => collect([$publication]),
+        ]);
+        $publication->setData('authors', collect($contributors
+            ? array_map(fn ($c) => Repo::author()->newDataObject($c['data']), $contributors)
+            : [Repo::author()->newAuthorFromUser($ctx->session->user, $submission, $context)]));
+        $errors = Repo::submission()->validateSubmit($submission, $context);
+        $required = DAORegistry::getDAO('GenreDAO')->getRequiredToSubmit($context->getId())->map(fn ($genre) => (int) $genre->getId())->all();
+        if (!array_diff($required, $genreIds)) {
+            unset($errors['files']);
+        }
+        return $errors;
+    }
+
+    protected static function requireComplete(array $errors): void
+    {
+        if ($errors) {
+            throw ToolError::invalid('validation_failed', 'OJS refused submission: ' . WorkflowTools::flattenErrors($errors), $errors);
+        }
+    }
+
+    protected static function storeSubmissionFile(ToolContext $ctx, Submission $submission, string $fileName, string $base64, ?int $genreId): int
+    {
+        return FileTools::store($ctx, $submission, $base64, $fileName, array_filter([
+            'fileStage' => SubmissionFile::SUBMISSION_FILE_SUBMISSION,
+            'genreId' => $genreId,
+        ], fn ($v) => $v !== null));
+    }
+
+    protected static function submitToJournal(ToolContext $ctx, Submission $submission): void
+    {
+        self::requireComplete(Repo::submission()->validateSubmit($submission, $ctx->context()));
+        if (method_exists(Repo::submission(), 'submit')) {
+            Repo::submission()->submit($submission, $ctx->context());
+        } else {
+            Repo::submission()->edit($submission, [
+                'submissionProgress' => '',
+                'dateSubmitted' => Core::getCurrentDate(),
+                'dateLastActivity' => Core::getCurrentDate(),
+            ]);
+            Repo::eventLog()->add(Repo::eventLog()->newDataObject([
+                'assocType' => PKPApplication::ASSOC_TYPE_SUBMISSION,
+                'assocId' => $submission->getId(),
+                'eventType' => PKPSubmissionEventLogEntry::SUBMISSION_LOG_SUBMISSION_SUBMIT,
+                'userId' => $ctx->session->user->getId(),
+                'message' => 'submission.event.submissionSubmitted',
+                'isTranslated' => false,
+                'dateLogged' => Core::getCurrentDate(),
+            ]));
+            (new NotificationManager())->updateNotification(
+                Application::get()->getRequest(),
+                [Notification::NOTIFICATION_TYPE_EDITOR_ASSIGN],
+                null,
+                Application::ASSOC_TYPE_SUBMISSION,
+                $submission->getId()
+            );
+        }
+    }
+
+    /** A submission of the author that is not submitted yet. */
+    protected static function draft(ToolContext $ctx): Submission
+    {
+        $submission = $ctx->authorSubmission();
+        if (!$submission->getData('submissionProgress')) {
+            throw ToolError::invalid('already_submitted', 'This submission was already submitted. Files go in with author_upload_revision when the editor asks for a revision.');
+        }
+        return $submission;
+    }
+
+    public static function uploadDraftFile(ToolContext $ctx, array $args): array
+    {
+        $submission = self::draft($ctx);
+        $fileName = FileTools::safeFileName($ctx->requireString('fileName'));
+        $content = $ctx->requireString('contentBase64');
+        $genreId = self::checkedGenreId($ctx->context()->getId(), $ctx->intArg('genreId'));
+        $plan = [
+            'submissionId' => $submission->getId(),
+            'fileName' => $fileName,
+            'approximateBytes' => (int) floor(strlen($content) * 3 / 4),
+            'genreId' => $genreId,
+        ];
+        if (!$ctx->confirmed()) {
+            return $ctx->preview("Add {$fileName} to draft {$submission->getId()}.", $plan);
+        }
+        $id = self::storeSubmissionFile($ctx, $submission, $fileName, $content, $genreId);
+        Repo::submission()->edit($submission, ['dateLastActivity' => Core::getCurrentDate()]);
+        return ['applied' => true, 'submissionId' => $submission->getId(), 'file' => FileTools::fileSummary(Repo::submissionFile()->get($id))];
+    }
+
+    public static function submitDraft(ToolContext $ctx, array $args): array
+    {
+        $context = $ctx->context();
+        $submission = self::draft($ctx);
+        $publication = $submission->getCurrentPublication();
+        $section = Repo::section()->get((int) $publication->getData('sectionId'), $context->getId());
+        if (!$section || $section->getIsInactive() || $section->getEditorRestricted()) {
+            throw ToolError::invalid('invalid_section', 'The section of this draft is inactive or restricted to editors: choose another one on the web.');
+        }
+        self::requireComplete(Repo::submission()->validateSubmit($submission, $context));
+        $files = Repo::submissionFile()->getCollector()
+            ->filterBySubmissionIds([$submission->getId()])
+            ->filterByFileStages([SubmissionFile::SUBMISSION_FILE_SUBMISSION])
+            ->getMany();
+        $plan = [
+            'submissionId' => $submission->getId(),
+            'title' => $publication->getData('title'),
+            'section' => $section->getLocalizedTitle(),
+            'authors' => $publication->getData('authors')->map(fn ($a) => $a->getFullName())->values()->all(),
+            'files' => $files->map(fn (SubmissionFile $f) => $f->getLocalizedData('name'))->values()->all(),
+        ];
+        if (!$ctx->confirmed()) {
+            return $ctx->preview("Submit draft {$submission->getId()} to the journal.", $plan);
+        }
+        self::submitToJournal($ctx, $submission);
+        return ['applied' => true, 'submitted' => true] + $plan;
     }
 
     public static function uploadRevision(ToolContext $ctx, array $args): array
