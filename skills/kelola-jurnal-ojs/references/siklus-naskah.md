@@ -106,3 +106,19 @@ Artikel yang sudah terbit tetap bisa diubah, dan pembaca langsung melihatnya. Pi
 - Edisi salah volume, nomor, atau tahun: `update_issue`, juga untuk yang sudah terbit. Edisi kosong yang terlanjur dibuat: `delete_issue`.
 
 `update_galley`, `delete_galley`, `add_contributor`, `remove_contributor`, `update_issue`, dan `delete_issue` ada sejak MCP OJS 5.4.3.0, pada token yang dibuat sesudahnya. Kalau tidak ada, arahkan ke halaman web dan jangan memakai `create_galley` sebagai pengganti.
+
+## 9. Mengoreksi tanggal alur naskah
+
+Hanya untuk **Journal Manager** atau **Site Admin** (`ToolRegistry::MANAGERS`). Tanggal masa depan ditolak untuk riwayat (hanya boleh pada tenggat review `dateResponseDue` dan `dateDue`), dan setiap perubahan tercatat di activity log OJS (tanpa nama reviewer untuk menjaga review tertutup).
+
+| Tanggal | Tool |
+|---|---|
+| Tanggal kirim & aktivitas terakhir (`dateSubmitted`, `dateLastActivity`) | `update_submission_dates` |
+| Tanggal keputusan editor (`dateDecided`: kirim review, revisi, terima, tolak, produksi...) | `update_decision_date` (ambil `decisionId` dari `get_submission_workflow`) |
+| Tanggal unggah/ubah berkas naskah dan revisi (`createdAt`, `updatedAt`, atau `date`) | `update_submission_file_dates` (ambil `fileId` dari `list_submission_files`) |
+| Tanggal riwayat & tenggat review (ditugaskan, disetujui, selesai, dikonfirmasi, diingatkan, tenggat tanpa email) | `update_review_dates` (ambil `reviewAssignmentId` dari `list_reviews`) |
+| Tanggal Activity Log (`event_log`) | `update_event_log_date` (ambil `logId` dari `get_submission_history`) |
+| Tanggal Email Log (`email_log`) | `update_email_log_date` (ambil `logId` dari `get_submission_history` dengan `includeEmails: true`) |
+| Tanggal terbit artikel atau edisi (`datePublished`) | `update_publication_metadata` atau `update_issue` |
+
+Format tanggal: `YYYY-MM-DD` (jam lama dipertahankan) atau `YYYY-MM-DD HH:MM:SS`. Tool pengoreksian tanggal alur naskah dan log OJS ada sejak MCP OJS 5.5.1.0. Pengubahan tanggal `event_log` dan `email_log` tidak menambah entri baru di Activity Log naskah, namun tetap tercatat di Audit Log keamanan MCP (yang tidak bisa diedit).

@@ -42,6 +42,10 @@ echo "::group::mcpOjs: correcting mistakes"
 OJS_BASE="${BASEURL:-http://localhost}/index.php" python3 "${PLUGIN_PATH}/tests/ci/corrections_test.py"
 echo "::endgroup::"
 
+echo "::group::mcpOjs: editing workflow dates"
+OJS_BASE="${BASEURL:-http://localhost}/index.php" python3 "${PLUGIN_PATH}/tests/ci/dates_test.py"
+echo "::endgroup::"
+
 echo "::group::mcpOjs: resources and prompts"
 OJS_BASE="${BASEURL:-http://localhost}/index.php" python3 "${PLUGIN_PATH}/tests/ci/resources_prompts_test.py"
 echo "::endgroup::"

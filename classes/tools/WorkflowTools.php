@@ -25,6 +25,7 @@ use APP\plugins\generic\mcpOjs\classes\mcp\ToolContext;
 use APP\plugins\generic\mcpOjs\classes\mcp\ToolDefinition;
 use APP\plugins\generic\mcpOjs\classes\mcp\ToolError;
 use APP\submission\Submission;
+use Illuminate\Support\Facades\DB;
 use PKP\controllers\grid\users\stageParticipant\form\AddParticipantForm;
 use PKP\core\Core;
 use PKP\core\PKPApplication;
@@ -135,6 +136,20 @@ class WorkflowTools
                 self::removeParticipant(...),
                 write: true,
                 destructive: true,
+            ),
+            new ToolDefinition(
+                'update_decision_date',
+                'Change decision date',
+                'Correct the date an editorial decision was recorded (decisionId from get_submission_workflow; YYYY-MM-DD or YYYY-MM-DD HH:MM:SS; time is kept when only a date is given; future dates are refused; logged in the activity log). Manager-only.',
+                'workflow',
+                ['properties' => [
+                    'submissionId' => $submissionId,
+                    'decisionId' => ['type' => 'integer', 'description' => 'Decision ID (from get_submission_workflow).'],
+                    'dateDecided' => ['type' => 'string', 'description' => 'YYYY-MM-DD or YYYY-MM-DD HH:MM:SS; time is kept when only a date is given; future dates are refused.'],
+                ], 'required' => ['submissionId', 'decisionId', 'dateDecided']],
+                ToolRegistry::MANAGERS,
+                self::updateDecisionDate(...),
+                write: true,
             ),
         ];
     }
@@ -471,5 +486,48 @@ class WorkflowTools
         ]));
 
         return ['applied' => true] + $plan;
+    }
+
+    public static function updateDecisionDate(ToolContext $ctx, array $args): array
+    {
+        $submission = $ctx->submission();
+        $decisionId = $ctx->requireInt('decisionId');
+        $decision = Repo::decision()->get($decisionId, $submission->getId());
+        if (!$decision || (int) $decision->getData('submissionId') !== $submission->getId()) {
+            throw ToolError::notFound('Editorial decision');
+        }
+
+        $before = $decision->getData('dateDecided');
+        $after = DateHelper::normalize($ctx->requireString('dateDecided'), 'dateDecided', $before, allowFuture: false);
+        $decisionName = self::decisionName((int) $decision->getData('decision'));
+        $type = $decision->getDecisionType();
+        $changes = ['dateDecided' => ['before' => $before, 'after' => $after]];
+        $plan = [
+            'submissionId' => $submission->getId(),
+            'decisionId' => $decision->getId(),
+            'decision' => $decisionName,
+            'label' => $type?->getLabel(),
+            'stage' => Formatter::stageName((int) $decision->getData('stageId')),
+            'round' => $decision->getData('round'),
+            'changes' => $changes,
+        ];
+        if (!$ctx->confirmed()) {
+            return $ctx->preview("Change the date of decision #{$decision->getId()} ({$decisionName}) on submission {$submission->getId()}.", $plan);
+        }
+
+        // Repo::decision() has no edit() method.
+        DB::table('edit_decisions')
+            ->where('edit_decision_id', $decision->getId())
+            ->where('submission_id', $submission->getId())
+            ->update(['date_decided' => $after]);
+
+        DateHelper::logChange(
+            $ctx,
+            $submission->getId(),
+            PKPSubmissionEventLogEntry::SUBMISSION_LOG_EDITOR_DECISION,
+            "Decision #{$decision->getId()} ({$decisionName}) date changed: " . DateHelper::formatChanges($changes) . '.',
+        );
+
+        return ['applied' => true] + $plan + ['dateDecided' => $after];
     }
 }

@@ -63,6 +63,21 @@ class ReviewTools
         ReviewAssignment::SUBMISSION_REVIEWER_RECOMMENDATION_SEE_COMMENTS => 'see_comments',
     ];
 
+    /** @var array<string, array{0: bool, 1: bool}> field => [allowFuture, requireExisting] */
+    public const REVIEW_DATE_FIELDS = [
+        'dateAssigned' => [false, false],
+        'dateNotified' => [false, false],
+        'dateConfirmed' => [false, true],
+        'dateCompleted' => [false, true],
+        'dateConsidered' => [false, true],
+        'dateAcknowledged' => [false, true],
+        'dateReminded' => [false, true],
+        'dateRated' => [false, true],
+        'dateCancelled' => [false, true],
+        'dateResponseDue' => [true, false],
+        'dateDue' => [true, false],
+    ];
+
     public static function methodName(int $method): string
     {
         return self::METHODS[$method] ?? (string) $method;
@@ -196,6 +211,30 @@ class ReviewTools
                 self::confirmReview(...),
                 write: true,
             ),
+            new ToolDefinition(
+                'update_review_dates',
+                'Change review history dates',
+                'Correct review assignment dates (assigned, notified, confirmed, completed, considered, acknowledged, reminded, rated, cancelled, response due, review due) without emailing the reviewer (YYYY-MM-DD or YYYY-MM-DD HH:MM:SS; time is kept when only a date is given; future dates are refused for historical dates, allowed for dateResponseDue and dateDue; logged in the activity log without the reviewer name). Manager-only.',
+                'review',
+                ['properties' => [
+                    'submissionId' => $submissionId,
+                    'reviewAssignmentId' => $assignmentId,
+                    'dateAssigned' => ['type' => 'string', 'description' => 'When the reviewer was assigned. No future dates.'],
+                    'dateNotified' => ['type' => 'string', 'description' => 'When the reviewer was notified. No future dates.'],
+                    'dateConfirmed' => ['type' => 'string', 'description' => 'When the reviewer accepted or declined (must already be set). No future dates.'],
+                    'dateCompleted' => ['type' => 'string', 'description' => 'When the review was completed (must already be set). No future dates.'],
+                    'dateConsidered' => ['type' => 'string', 'description' => 'When the editor confirmed/considered the review (must already be set). No future dates.'],
+                    'dateAcknowledged' => ['type' => 'string', 'description' => 'When the reviewer was thanked/acknowledged (must already be set). No future dates.'],
+                    'dateReminded' => ['type' => 'string', 'description' => 'When the reviewer was last reminded (must already be set). No future dates.'],
+                    'dateRated' => ['type' => 'string', 'description' => 'When the review was rated (must already be set). No future dates.'],
+                    'dateCancelled' => ['type' => 'string', 'description' => 'When the review was cancelled (must already be set). No future dates.'],
+                    'dateResponseDue' => ['type' => 'string', 'description' => 'Response due date. Future dates allowed.'],
+                    'dateDue' => ['type' => 'string', 'description' => 'Review due date. Future dates allowed.'],
+                ], 'required' => ['submissionId', 'reviewAssignmentId']],
+                ToolRegistry::MANAGERS,
+                self::updateReviewDates(...),
+                write: true,
+            ),
         ];
     }
 
@@ -245,11 +284,16 @@ class ReviewTools
             'status' => __($assignment->getStatusKey()),
             'method' => self::methodName((int) $assignment->getReviewMethod()),
             'dateAssigned' => $assignment->getDateAssigned(),
+            'dateNotified' => $assignment->getDateNotified(),
             'dateConfirmed' => $assignment->getDateConfirmed(),
             'dateResponseDue' => $assignment->getDateResponseDue(),
             'dateDue' => $assignment->getDateDue(),
             'dateCompleted' => $assignment->getDateCompleted(),
+            'dateConsidered' => $assignment->getDateConsidered(),
+            'dateAcknowledged' => $assignment->getDateAcknowledged(),
             'dateReminded' => $assignment->getDateReminded(),
+            'dateRated' => $assignment->getDateRated(),
+            'dateCancelled' => $assignment->getData('dateCancelled'),
             'declined' => (bool) $assignment->getDeclined(),
             'cancelled' => (bool) $assignment->getCancelled(),
             'recommendation' => $assignment->getRecommendation() ? (self::RECOMMENDATIONS[(int) $assignment->getRecommendation()] ?? (string) $assignment->getRecommendation()) : null,
@@ -705,5 +749,61 @@ class ReviewTools
             $thankForm->execute();
         }
         return ['applied' => true] + $plan;
+    }
+
+    public static function updateReviewDates(ToolContext $ctx, array $args): array
+    {
+        $submission = $ctx->submission();
+        $assignment = Repo::reviewAssignment()->get($ctx->requireInt('reviewAssignmentId'));
+        if (!$assignment || (int) $assignment->getSubmissionId() !== $submission->getId()) {
+            throw ToolError::notFound('Review assignment');
+        }
+
+        $changes = [];
+        $editParams = [];
+        foreach (self::REVIEW_DATE_FIELDS as $field => [$allowFuture, $requireExisting]) {
+            if (!array_key_exists($field, $args) || $args[$field] === null) {
+                continue;
+            }
+            $before = $assignment->getData($field);
+            if ($requireExisting && !$before) {
+                throw ToolError::invalid('date_not_set', "\"{$field}\" is not set on review assignment #{$assignment->getId()} yet; complete that workflow step first before correcting its date.");
+            }
+            $after = DateHelper::normalize($args[$field], $field, $before, allowFuture: $allowFuture);
+            $changes[$field] = ['before' => $before, 'after' => $after];
+            $editParams[$field] = $after;
+        }
+        if (!$changes) {
+            throw ToolError::invalid('nothing_to_change', 'Pass at least one review date field to change.');
+        }
+
+        $plan = [
+            'submissionId' => $submission->getId(),
+            'reviewAssignmentId' => $assignment->getId(),
+            'round' => (int) $assignment->getRound(),
+            'changes' => $changes,
+        ];
+        if (!$ctx->confirmed()) {
+            return $ctx->preview("Change dates on review assignment #{$assignment->getId()} (round {$assignment->getRound()}) of submission {$submission->getId()}. No email is sent.", $plan);
+        }
+
+        Repo::reviewAssignment()->edit($assignment, $editParams);
+
+        // Omit reviewer name from the activity log entry to preserve blind review.
+        DateHelper::logChange(
+            $ctx,
+            $submission->getId(),
+            PKPSubmissionEventLogEntry::SUBMISSION_LOG_REVIEW_SET_DUE_DATE,
+            "Review assignment #{$assignment->getId()} (round {$assignment->getRound()}) dates changed: " . DateHelper::formatChanges($changes) . '.',
+        );
+
+        $updated = Repo::reviewAssignment()->get($assignment->getId());
+        return [
+            'applied' => true,
+            'submissionId' => $submission->getId(),
+            'reviewAssignmentId' => $assignment->getId(),
+            'changes' => $changes,
+            'assignment' => self::assignmentSummary($updated),
+        ];
     }
 }

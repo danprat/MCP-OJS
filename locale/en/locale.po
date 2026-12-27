@@ -378,11 +378,29 @@ msgstr "Delete draft submission"
 msgid "plugins.generic.mcpOjs.tool.delete_draft_submission.description"
 msgstr "Delete for good a submission the author never submitted."
 
+msgid "plugins.generic.mcpOjs.tool.update_submission_dates"
+msgstr "Change submission dates"
+
+msgid "plugins.generic.mcpOjs.tool.update_submission_dates.description"
+msgstr "Correct the submission date and last activity date of a submission (managers only, logged)."
+
 msgid "plugins.generic.mcpOjs.tool.get_submission_history"
 msgstr "Activity log"
 
 msgid "plugins.generic.mcpOjs.tool.get_submission_history.description"
 msgstr "The activity log of a submission."
+
+msgid "plugins.generic.mcpOjs.tool.update_event_log_date"
+msgstr "Change activity log date"
+
+msgid "plugins.generic.mcpOjs.tool.update_event_log_date.description"
+msgstr "Correct the date of an activity log entry (event_log) of a submission (managers only)."
+
+msgid "plugins.generic.mcpOjs.tool.update_email_log_date"
+msgstr "Change email log date"
+
+msgid "plugins.generic.mcpOjs.tool.update_email_log_date.description"
+msgstr "Correct the date of a sent email log entry (email_log) of a submission (managers only)."
 
 msgid "plugins.generic.mcpOjs.tool.record_decision"
 msgstr "Record decision"
@@ -401,6 +419,12 @@ msgstr "Remove participant"
 
 msgid "plugins.generic.mcpOjs.tool.remove_participant.description"
 msgstr "Remove a participant from a submission."
+
+msgid "plugins.generic.mcpOjs.tool.update_decision_date"
+msgstr "Change decision date"
+
+msgid "plugins.generic.mcpOjs.tool.update_decision_date.description"
+msgstr "Correct the date of an editorial decision (managers only, logged)."
 
 msgid "plugins.generic.mcpOjs.tool.list_reviews"
 msgstr "List reviews"
@@ -455,6 +479,12 @@ msgstr "Confirm review"
 
 msgid "plugins.generic.mcpOjs.tool.confirm_review.description"
 msgstr "Mark a review as read, rate the reviewer and thank them."
+
+msgid "plugins.generic.mcpOjs.tool.update_review_dates"
+msgstr "Change review history dates"
+
+msgid "plugins.generic.mcpOjs.tool.update_review_dates.description"
+msgstr "Correct review assignment history and due dates without emailing (managers only, logged)."
 
 msgid "plugins.generic.mcpOjs.tool.list_discussions"
 msgstr "List discussions"
@@ -563,6 +593,12 @@ msgstr "Delete submission file"
 
 msgid "plugins.generic.mcpOjs.tool.delete_submission_file.description"
 msgstr "Delete a file uploaded by mistake."
+
+msgid "plugins.generic.mcpOjs.tool.update_submission_file_dates"
+msgstr "Change submission file dates"
+
+msgid "plugins.generic.mcpOjs.tool.update_submission_file_dates.description"
+msgstr "Correct upload and modification dates of a submission or revision file (managers only, logged)."
 
 msgid "plugins.generic.mcpOjs.tool.create_galley"
 msgstr "Create galley"

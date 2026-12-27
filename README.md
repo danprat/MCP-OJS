@@ -4,13 +4,13 @@
 
 <p>
   <strong>Native Model Context Protocol (MCP) server plugin for Open Journal Systems (OJS) 3.5</strong><br />
-  Connect Claude Code, Codex, Cursor, VS Code, Gemini CLI, Claude Desktop, and any MCP client directly to your journal's full editorial, reviewer, and author workflows through <strong>135 tools</strong>.
+  Connect Claude Code, Codex, Cursor, VS Code, Gemini CLI, Claude Desktop, and any MCP client directly to your journal's full editorial, reviewer, and author workflows through <strong>141 tools</strong>.
 </p>
 
 <p>
   <a href="https://pkp.sfu.ca/ojs/"><img src="https://img.shields.io/badge/OJS-3.5.0.6%2B-brightgreen" alt="OJS 3.5.0.6+" /></a>
-  <a href="version.xml"><img src="https://img.shields.io/badge/version-5.5.0.0-blue" alt="Version 5.5.0.0" /></a>
-  <a href="#tool-reference"><img src="https://img.shields.io/badge/tools-135%20(90%20core%20%2B%2045%20bridges)-blueviolet" alt="135 Tools (90 core + 45 bridges)" /></a>
+  <a href="version.xml"><img src="https://img.shields.io/badge/version-5.5.1.0-blue" alt="Version 5.5.1.0" /></a>
+  <a href="#tool-reference"><img src="https://img.shields.io/badge/tools-141%20(96%20core%20%2B%2045%20bridges)-blueviolet" alt="141 Tools (96 core + 45 bridges)" /></a>
   <a href="https://modelcontextprotocol.io"><img src="https://img.shields.io/badge/MCP-2025--11--25-purple" alt="MCP 2025-11-25" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-lightgrey" alt="License GPL-3.0" /></a>
 </p>
@@ -39,7 +39,7 @@ MCP OJS embeds a stateless Streamable HTTP MCP server right inside OJS 3.5 — n
 
 | Capability | Details |
 | :--- | :--- |
-| **135 Tools Across 18 Categories** | **90 core tools** covering editorial triage (`get_my_tasks`), submissions, decisions, peer review, reviewer & author self-service, discussions, publishing, galleys, issues, DOIs, users, settings, payments, stats, and plugins — plus **45 bridge tools** across **27 OJSBR ecosystem plugins**. |
+| **141 Tools Across 18 Categories** | **96 core tools** covering editorial triage (`get_my_tasks`), submissions, decisions, peer review, reviewer & author self-service, discussions, publishing, galleys, issues, DOIs, users, settings, payments, stats, and plugins — plus **45 bridge tools** across **27 OJSBR ecosystem plugins**. |
 | **Resources & Prompts** | Attach the files of submissions and the policies of a journal from the client's own menu, and start a decision letter or a reviewer invitation with a slash command. Same limits as the tools. |
 | **Zero OJS Core Modifications** | Delegates directly to OJS 3.5 repositories, forms, decision steps, policies, and mailers (`Repo::publication()->publish()`, `AddParticipantForm`, reviewer forms, etc.) so emails, activity logs, and notifications stay identical to the UI. |
 | **Per-Agent Scoped Credentials** | Issue as many named Bearer tokens (`ojsmcp_…`) as you need ("Codex – production", "Cloud – staging"). Each token is SHA-256 hashed at rest, scoped to specific journals and tools, and re-authorized live against OJS roles on every call. |
@@ -54,7 +54,7 @@ MCP OJS embeds a stateless Streamable HTTP MCP server right inside OJS 3.5 — n
 
 | Application | Branch | Plugin Release | Tested On |
 | :--- | :--- | :--- | :--- |
-| OJS 3.5.x | [`stable-3_5_0`](../../tree/stable-3_5_0) *(default)* | `5.5.0.0` | OJS **3.5.0.6** (`pkp-lib 3_5_0-6`), PHP 8.2 / 8.3, MariaDB 11.4 / MySQL / PostgreSQL |
+| OJS 3.5.x | [`stable-3_5_0`](../../tree/stable-3_5_0) *(default)* | `5.5.1.0` | OJS **3.5.0.6** (`pkp-lib 3_5_0-6`), PHP 8.2 / 8.3, MariaDB 11.4 / MySQL / PostgreSQL |
 
 The first number of the version identifies the OJS line (`5.x` = OJS 3.5). OMP and OPS are not supported.
 
@@ -90,7 +90,7 @@ Choose one installation source:
   ```
 - **Package locally from source:**
   ```bash
-  git archive --format=tar.gz --prefix="mcpOjs/" -o mcpOjs-5.5.0.0.tar.gz HEAD
+  git archive --format=tar.gz --prefix="mcpOjs/" -o mcpOjs-5.5.1.0.tar.gz HEAD
   ```
 
 Then install it into OJS:
@@ -377,21 +377,21 @@ Legend: `✎` changes OJS (preview first, then `confirm=true`) · `⚠` sensitiv
 
 Output fields use stable English names (`submissionId`, `stage` as a word, multilingual fields as `{locale: value}` maps). Full parameter schemas and descriptions are exposed dynamically through `tools/list`.
 
-### Category Overview (135 Tools)
+### Category Overview (141 Tools)
 
 | Group | Categories | Tools |
 | :--- | :--- | :---: |
 | **Journal & Impersonation** | `journal` (2), `impersonation` (3) | **5** |
-| **Editorial Triage, Submissions & Workflow** | `submissions` (7), `workflow` (3) | **10** |
-| **Peer Review — Editorial Management** | `review` (9) | **9** |
+| **Editorial Triage, Submissions & Workflow** | `submissions` (10), `workflow` (4) | **14** |
+| **Peer Review — Editorial Management** | `review` (10) | **10** |
 | **Reviewer & Author Workflows** | `reviewer` (6), `author` (8) | **14** |
-| **Discussions, Publications & Files** | `discussions` (5), `publication` (7), `files` (7) | **19** |
+| **Discussions, Publications & Files** | `discussions` (5), `publication` (7), `files` (8) | **20** |
 | **Issues & DOIs** | `issues` (6), `dois` (4) | **10** |
 | **Users, Settings, Payments, Stats & Plugins** | `users` (8), `settings` (4), `payments` (4), `stats` (2), `plugins` (5) | **23** |
 | **OJSBR Ecosystem Plugin Bridges** | `ojsbr` (27 plugins) | **45** |
-| **Total** | **18 categories** | **135** |
+| **Total** | **18 categories** | **141** |
 
-### Core Tools (90)
+### Core Tools (96)
 
 <details>
 <summary><strong>Journal & Impersonation</strong> (5 tools)</summary>
@@ -407,7 +407,7 @@ Output fields use stable English names (`submissionId`, `stage` as a word, multi
 </details>
 
 <details>
-<summary><strong>Editorial Triage, Submissions & Workflow</strong> (10 tools)</summary>
+<summary><strong>Editorial Triage, Submissions & Workflow</strong> (14 tools)</summary>
 
 | Category | Tool | Flags | Description |
 | :--- | :--- | :---: | :--- |
@@ -417,19 +417,23 @@ Output fields use stable English names (`submissionId`, `stage` as a word, multi
 | submissions | `get_submission_workflow` |  | Where a submission is in the workflow: stage, status, review rounds, decisions taken, participants of each stage, the stages the account works on, and the decisions the account may record now. |
 | submissions | `check_submission_requirements` |  | Run the checks OJS makes when a submission is submitted (required metadata, languages, files, contributors), including those added by plugins such as requiredAuthorMetadata and requiredMultilingualMetadata, and list what is missing. Editors may be exempt from some plugin rules. |
 | submissions | `delete_draft_submission` | ✎⚠ | Delete for good a submission the author never submitted. |
-| submissions | `get_submission_history` |  | The activity log of a submission (assignments, decisions, files, emails sent), newest first. |
+| submissions | `update_submission_dates` | ✎ | Correct `dateSubmitted` and/or `dateLastActivity` of a submission (managers only; no future dates; logged in the activity log). |
+| submissions | `get_submission_history` |  | The activity log of a submission (assignments, decisions, files, emails sent), newest first, with `logId` on each entry. Pass `includeEmails=true` to also list sent email log entries (`email_log`). |
+| submissions | `update_event_log_date` | ✎ | Correct `dateLogged` of an activity log entry (`event_log`) of a submission (managers only; no future dates; recorded in MCP audit log only). |
+| submissions | `update_email_log_date` | ✎ | Correct `dateSent` of a sent email log entry (`email_log`) of a submission (managers only; no future dates; recorded in MCP audit log only). |
 | workflow | `record_decision` | ✎⚠ | Record an editorial decision on a submission (send to review, request revisions, accept, decline, send to production, recommendations...). The decision must belong to the current stage; get_submission_workflow lists the ones the account may take now. Sends the decision emails of the journal unless skipped, and copies the selected files to the next stage. |
 | workflow | `assign_participant` | ✎ | Assign a user to a submission in a user group (editor, section editor, copyeditor, layout editor, proofreader...) or change the options of an existing assignment. The user must belong to the user group, and the group must take part in the stage. Optionally sends the user a message (opens a discussion). |
 | workflow | `remove_participant` | ✎⚠ | Remove a participant assignment (stageAssignmentId from get_submission_workflow). |
+| workflow | `update_decision_date` | ✎ | Correct the `dateDecided` of an editorial decision (managers only; no future dates; logged in the activity log). |
 
 </details>
 
 <details>
-<summary><strong>Peer Review — Editorial Management</strong> (9 tools)</summary>
+<summary><strong>Peer Review — Editorial Management</strong> (10 tools)</summary>
 
 | Category | Tool | Flags | Description |
 | :--- | :--- | :---: | :--- |
-| review | `list_reviews` |  | Review rounds of a submission and, in each, the reviewers with status, method, dates (assigned, response due, review due, completed), recommendation and whether the editor has confirmed the review. |
+| review | `list_reviews` |  | Review rounds of a submission and, in each, the reviewers with status, method, dates (assigned, notified, confirmed, response due, review due, completed, considered, acknowledged, reminded, rated, cancelled), recommendation and whether the editor has confirmed the review. |
 | review | `get_review` |  | A review: recommendation, comments for author and editor, review form answers, competing interests and attached files. |
 | review | `search_reviewers` |  | Reviewers of the journal with their workload and history (active, overdue and completed reviews, declined, average days, last assignment, rating) and review interests. Excludes people already reviewing the submission when submissionId is given. |
 | review | `assign_reviewer` | ✎ | Invite a reviewer to the current review round, with due dates, review method, the review files they may see and the request email (journal template unless replaced). |
@@ -438,6 +442,7 @@ Output fields use stable English names (`submissionId`, `stage` as a word, multi
 | review | `unassign_reviewer` | ✎⚠ | Cancel a review the reviewer accepted, or remove an invitation not yet answered. Notifies the reviewer unless sendEmail=false. |
 | review | `reinstate_reviewer` | ✎ | Reinstate a cancelled review. Notifies the reviewer unless sendEmail=false. |
 | review | `confirm_review` | ✎ | Mark a review as read and considered by the editor (as the "Confirm" button does), optionally rating the reviewer (1-5), and optionally thank the reviewer by email. |
+| review | `update_review_dates` | ✎ | Correct review history and due dates without emailing the reviewer (managers only; future dates refused for history, allowed for due dates; logged without the reviewer name). |
 
 </details>
 
@@ -464,7 +469,7 @@ Output fields use stable English names (`submissionId`, `stage` as a word, multi
 </details>
 
 <details>
-<summary><strong>Discussions, Publications & Files</strong> (19 tools)</summary>
+<summary><strong>Discussions, Publications & Files</strong> (20 tools)</summary>
 
 | Category | Tool | Flags | Description |
 | :--- | :--- | :---: | :--- |
@@ -487,6 +492,7 @@ Output fields use stable English names (`submissionId`, `stage` as a word, multi
 | files | `update_galley` | ✎ | Replace the file of a galley, or change its label or language, also in a published version, with a warning: readers get the new file at once. |
 | files | `delete_galley` | ✎⚠ | Delete a galley from one version. Other versions keep theirs. |
 | files | `delete_submission_file` | ✎⚠ | Delete a file uploaded by mistake, also from a draft. |
+| files | `update_submission_file_dates` | ✎ | Correct `createdAt` and/or `updatedAt` (or both via `date`) of a submission or revision file (managers only; no future dates; logged in the activity log). |
 
 </details>
 

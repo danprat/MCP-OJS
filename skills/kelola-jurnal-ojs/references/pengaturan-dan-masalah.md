@@ -48,5 +48,9 @@ Error berisi `error` dan `message`; pesannya biasanya sudah menyebut perbaikanny
 | `primary_contact` | Pindahkan dulu kontak utama ke penulis lain dengan `update_contributor` (`primaryContact: true`) |
 | `revisions_not_requested` | Editor belum meminta revisi di putaran ini |
 | `email_exists` | Sudah punya akun. Pakai `assign_user_roles` |
+| `invalid_date` | Format atau tanggal kalender tidak valid. Pakai `YYYY-MM-DD` atau `YYYY-MM-DD HH:MM:SS` |
+| `future_date` | Tanggal riwayat tidak boleh di masa depan (masa depan hanya boleh untuk `dateResponseDue` dan `dateDue`) |
+| `invalid_date_order` | `createdAt` tidak boleh lebih baru daripada `updatedAt` |
+| `date_not_set` | Tanggal riwayat review tersebut belum terisi; selesaikan langkah alurnya dulu sebelum mengoreksi |
 
 Kalau panggilan yang mengubah data terputus tanpa jawaban, baca keadaannya dulu sebelum mengulang. Email bisa saja sudah terkirim.

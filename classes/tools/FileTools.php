@@ -25,9 +25,11 @@ use APP\plugins\generic\mcpOjs\classes\mcp\ToolDefinition;
 use APP\plugins\generic\mcpOjs\classes\mcp\ToolError;
 use APP\publication\Publication;
 use APP\submission\Submission;
+use Illuminate\Support\Facades\DB;
 use PKP\db\DAORegistry;
 use PKP\file\FileManager;
 use PKP\galley\Galley;
+use PKP\log\event\PKPSubmissionEventLogEntry;
 use PKP\notification\Notification;
 use PKP\search\SearchFileParser;
 use PKP\security\authorization\SubmissionFileAccessPolicy;
@@ -172,6 +174,22 @@ class FileTools
                 self::deleteFile(...),
                 write: true,
                 destructive: true,
+            ),
+            new ToolDefinition(
+                'update_submission_file_dates',
+                'Change submission file dates',
+                'Correct the upload/modification dates (createdAt, updatedAt) of a submission file, such as an initial manuscript or revision file (fileId from list_submission_files; YYYY-MM-DD or YYYY-MM-DD HH:MM:SS; time is kept when only a date is given; future dates are refused; logged in the activity log). Manager-only.',
+                'files',
+                ['properties' => [
+                    'submissionId' => $submissionId,
+                    'fileId' => ['type' => 'integer', 'description' => 'Submission file ID (from list_submission_files).'],
+                    'date' => ['type' => 'string', 'description' => 'Shorthand that sets both createdAt and updatedAt (overridden by createdAt/updatedAt when also given).'],
+                    'createdAt' => ['type' => 'string', 'description' => 'YYYY-MM-DD or YYYY-MM-DD HH:MM:SS; time is kept when only a date is given; future dates are refused.'],
+                    'updatedAt' => ['type' => 'string', 'description' => 'YYYY-MM-DD or YYYY-MM-DD HH:MM:SS; time is kept when only a date is given; future dates are refused.'],
+                ], 'required' => ['submissionId', 'fileId']],
+                ToolRegistry::MANAGERS,
+                self::updateFileDates(...),
+                write: true,
             ),
         ];
     }
@@ -578,5 +596,86 @@ class FileTools
         $genreDao = DAORegistry::getDAO('GenreDAO'); /** @var \PKP\submission\GenreDAO $genreDao */
         $genre = $genreDao->getByKey('SUBMISSION', $contextId);
         return $genre?->getId();
+    }
+
+    public static function updateFileDates(ToolContext $ctx, array $args): array
+    {
+        $submission = $ctx->submission();
+        $file = Repo::submissionFile()->get($ctx->requireInt('fileId'));
+        if (!$file || (int) $file->getData('submissionId') !== $submission->getId()) {
+            throw ToolError::notFound('Submission file');
+        }
+
+        $shorthand = $ctx->arg('date');
+        $hasExplicitCreated = array_key_exists('createdAt', $args) && $args['createdAt'] !== null;
+        $hasExplicitUpdated = array_key_exists('updatedAt', $args) && $args['updatedAt'] !== null;
+        $rawCreated = $hasExplicitCreated ? $args['createdAt'] : $shorthand;
+        $rawUpdated = $hasExplicitUpdated ? $args['updatedAt'] : $shorthand;
+        if ($rawCreated === null && $rawUpdated === null) {
+            throw ToolError::invalid('nothing_to_change', 'Pass date, createdAt, or updatedAt.');
+        }
+
+        $beforeCreated = $file->getData('createdAt');
+        $beforeUpdated = $file->getData('updatedAt');
+        $afterCreated = $rawCreated !== null
+            ? DateHelper::normalize($rawCreated, 'createdAt', $beforeCreated, allowFuture: false)
+            : null;
+        $afterUpdated = $rawUpdated !== null
+            ? DateHelper::normalize($rawUpdated, 'updatedAt', $beforeUpdated, allowFuture: false)
+            : null;
+
+        $effectiveCreated = $afterCreated ?? $beforeCreated;
+        $effectiveUpdated = $afterUpdated ?? $beforeUpdated;
+        if ($effectiveCreated !== null && $effectiveUpdated !== null && $effectiveCreated > $effectiveUpdated) {
+            if ($shorthand !== null && !$hasExplicitCreated && !$hasExplicitUpdated) {
+                // Keep both timestamps identical when only the date shorthand was passed
+                // and preserving two different old times-of-day would invert the order.
+                $afterUpdated = $afterCreated;
+            } else {
+                throw ToolError::invalid('invalid_date_order', '"createdAt" cannot be later than "updatedAt".');
+            }
+        }
+
+        $changes = [];
+        $dbUpdate = [];
+        if ($afterCreated !== null) {
+            $changes['createdAt'] = ['before' => $beforeCreated, 'after' => $afterCreated];
+            $dbUpdate['created_at'] = $afterCreated;
+        }
+        if ($afterUpdated !== null) {
+            $changes['updatedAt'] = ['before' => $beforeUpdated, 'after' => $afterUpdated];
+            $dbUpdate['updated_at'] = $afterUpdated;
+        }
+
+        $fileStage = self::fileStageName((int) $file->getData('fileStage'));
+        $plan = [
+            'submissionId' => $submission->getId(),
+            'fileId' => $file->getId(),
+            'name' => $file->getLocalizedData('name'),
+            'fileStage' => $fileStage,
+            'changes' => $changes,
+        ];
+        if (!$ctx->confirmed()) {
+            return $ctx->preview("Change dates of file #{$file->getId()} ({$fileStage}) on submission {$submission->getId()}.", $plan);
+        }
+
+        // Update directly: Repo::submissionFile()->edit() unconditionally overwrites updatedAt with now().
+        DB::table('submission_files')
+            ->where('submission_file_id', $file->getId())
+            ->where('submission_id', $submission->getId())
+            ->update($dbUpdate);
+
+        DateHelper::logChange(
+            $ctx,
+            $submission->getId(),
+            PKPSubmissionEventLogEntry::SUBMISSION_LOG_METADATA_UPDATE,
+            "Submission file #{$file->getId()} ({$fileStage}) dates changed: " . DateHelper::formatChanges($changes) . '.',
+        );
+
+        $updated = Repo::submissionFile()->get($file->getId());
+        return ['applied' => true] + $plan + [
+            'createdAt' => $updated->getData('createdAt'),
+            'updatedAt' => $updated->getData('updatedAt'),
+        ];
     }
 }

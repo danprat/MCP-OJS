@@ -25,7 +25,10 @@ use APP\plugins\generic\mcpOjs\classes\mcp\ToolDefinition;
 use APP\plugins\generic\mcpOjs\classes\mcp\ToolError;
 use APP\submission\Collector;
 use APP\submission\Submission;
+use Illuminate\Support\Facades\DB;
+use PKP\core\Core;
 use PKP\db\DAORegistry;
+use PKP\log\event\PKPSubmissionEventLogEntry;
 use PKP\stageAssignment\StageAssignment;
 use PKP\submission\DashboardView;
 use PKP\submission\reviewRound\ReviewRoundDAO;
@@ -111,17 +114,60 @@ class SubmissionTools
                 destructive: true,
             ),
             new ToolDefinition(
-                'get_submission_history',
-                'Activity log',
-                'The activity log of a submission (assignments, decisions, files, emails sent), newest first.',
+                'update_submission_dates',
+                'Change submission dates',
+                'Correct the submission date (dateSubmitted) and/or last activity date (dateLastActivity) of a submission (YYYY-MM-DD or YYYY-MM-DD HH:MM:SS; time is kept when only a date is given; future dates are refused; logged in the activity log). Manager-only.',
                 'submissions',
                 ['properties' => [
                     'submissionId' => $submissionId,
+                    'dateSubmitted' => ['type' => 'string', 'description' => 'YYYY-MM-DD or YYYY-MM-DD HH:MM:SS; time is kept when only a date is given. Refused for unsubmitted drafts and future dates.'],
+                    'dateLastActivity' => ['type' => 'string', 'description' => 'YYYY-MM-DD or YYYY-MM-DD HH:MM:SS; time is kept when only a date is given. Refused for future dates.'],
+                ], 'required' => ['submissionId']],
+                ToolRegistry::MANAGERS,
+                self::updateDates(...),
+                write: true,
+            ),
+            new ToolDefinition(
+                'get_submission_history',
+                'Activity log',
+                'The activity log of a submission (assignments, decisions, files, emails sent), newest first, with logId on each entry. Pass includeEmails=true to also list sent email log entries (email_log).',
+                'submissions',
+                ['properties' => [
+                    'submissionId' => $submissionId,
+                    'includeEmails' => ['type' => 'boolean', 'description' => 'Also include sent email log entries (email_log) with logId and dateSent. Default false.'],
                     'offset' => ['type' => 'integer', 'minimum' => 0],
                     'count' => ['type' => 'integer', 'minimum' => 1, 'maximum' => self::MAX_COUNT],
                 ], 'required' => ['submissionId']],
                 ToolRegistry::EDITORS,
                 self::getHistory(...),
+            ),
+            new ToolDefinition(
+                'update_event_log_date',
+                'Change activity log date',
+                'Correct the date (dateLogged) of an activity log entry (event_log) of a submission (logId from get_submission_history; YYYY-MM-DD or YYYY-MM-DD HH:MM:SS; time is kept when only a date is given; future dates are refused). Recorded in MCP audit log only (does not append another activity log entry). Manager-only.',
+                'submissions',
+                ['properties' => [
+                    'submissionId' => $submissionId,
+                    'logId' => ['type' => 'integer', 'description' => 'Activity log entry ID (from get_submission_history).'],
+                    'dateLogged' => ['type' => 'string', 'description' => 'YYYY-MM-DD or YYYY-MM-DD HH:MM:SS; time is kept when only a date is given; future dates are refused.'],
+                ], 'required' => ['submissionId', 'logId', 'dateLogged']],
+                ToolRegistry::MANAGERS,
+                self::updateEventLogDate(...),
+                write: true,
+            ),
+            new ToolDefinition(
+                'update_email_log_date',
+                'Change email log date',
+                'Correct the date (dateSent) of a sent email log entry (email_log) of a submission (logId from get_submission_history with includeEmails=true; YYYY-MM-DD or YYYY-MM-DD HH:MM:SS; time is kept when only a date is given; future dates are refused). Recorded in MCP audit log only. Manager-only.',
+                'submissions',
+                ['properties' => [
+                    'submissionId' => $submissionId,
+                    'logId' => ['type' => 'integer', 'description' => 'Email log entry ID (from get_submission_history with includeEmails=true).'],
+                    'dateSent' => ['type' => 'string', 'description' => 'YYYY-MM-DD or YYYY-MM-DD HH:MM:SS; time is kept when only a date is given; future dates are refused.'],
+                ], 'required' => ['submissionId', 'logId', 'dateSent']],
+                ToolRegistry::MANAGERS,
+                self::updateEmailLogDate(...),
+                write: true,
             ),
         ];
     }
@@ -371,6 +417,60 @@ class SubmissionTools
         return ['applied' => true, 'deleted' => $plan];
     }
 
+    public static function updateDates(ToolContext $ctx, array $args): array
+    {
+        $submission = $ctx->submission();
+        $hasSubmitted = array_key_exists('dateSubmitted', $args) && $args['dateSubmitted'] !== null;
+        $hasActivity = array_key_exists('dateLastActivity', $args) && $args['dateLastActivity'] !== null;
+        if (!$hasSubmitted && !$hasActivity) {
+            throw ToolError::invalid('nothing_to_change', 'Pass at least one date to change (dateSubmitted or dateLastActivity).');
+        }
+
+        $changes = [];
+        $dbUpdate = [];
+        if ($hasSubmitted) {
+            if ($submission->getData('submissionProgress') || !$submission->getData('dateSubmitted')) {
+                throw ToolError::invalid('not_submitted', 'The submission has not been submitted yet.');
+            }
+            $before = $submission->getData('dateSubmitted');
+            $after = DateHelper::normalize($args['dateSubmitted'], 'dateSubmitted', $before, allowFuture: false);
+            $changes['dateSubmitted'] = ['before' => $before, 'after' => $after];
+            $dbUpdate['date_submitted'] = $after;
+        }
+        if ($hasActivity) {
+            $before = $submission->getData('dateLastActivity');
+            $after = DateHelper::normalize($args['dateLastActivity'], 'dateLastActivity', $before, allowFuture: false);
+            $changes['dateLastActivity'] = ['before' => $before, 'after' => $after];
+            $dbUpdate['date_last_activity'] = $after;
+        }
+
+        $plan = ['submissionId' => $submission->getId(), 'changes' => $changes];
+        if (!$ctx->confirmed()) {
+            return $ctx->preview('Change ' . implode(', ', array_keys($changes)) . " of submission {$submission->getId()}.", $plan);
+        }
+
+        // Update directly: Repo::submission()->edit() unconditionally stamps date_last_activity with now().
+        DB::table('submissions')
+            ->where('submission_id', $submission->getId())
+            ->update($dbUpdate + ['last_modified' => Core::getCurrentDate()]);
+
+        DateHelper::logChange(
+            $ctx,
+            $submission->getId(),
+            PKPSubmissionEventLogEntry::SUBMISSION_LOG_METADATA_UPDATE,
+            'Submission dates changed: ' . DateHelper::formatChanges($changes) . '.',
+        );
+
+        $updated = Repo::submission()->get($submission->getId());
+        return [
+            'applied' => true,
+            'submissionId' => $submission->getId(),
+            'dateSubmitted' => $updated->getData('dateSubmitted'),
+            'dateLastActivity' => $updated->getData('dateLastActivity'),
+            'changes' => $changes,
+        ];
+    }
+
     public static function getHistory(ToolContext $ctx, array $args): array
     {
         $submission = $ctx->submission();
@@ -386,12 +486,118 @@ class SubmissionTools
                 $users[$userId] = Repo::user()->get($userId, true)?->getFullName();
             }
             $items[] = [
+                'logId' => (int) $entry->getId(),
                 'date' => $entry->getDateLogged(),
                 'user' => $userId ? $users[$userId] : null,
                 'eventType' => $entry->getEventType(),
                 'message' => strip_tags((string) $entry->getTranslatedMessage()),
             ];
         }
-        return ['submissionId' => $submission->getId(), 'itemsMax' => $total, 'items' => $items];
+        $result = ['submissionId' => $submission->getId(), 'itemsMax' => $total, 'items' => $items];
+        if ($ctx->boolArg('includeEmails')) {
+            $emailQuery = DB::table('email_log')
+                ->where('assoc_type', Application::ASSOC_TYPE_SUBMISSION)
+                ->where('assoc_id', $submission->getId());
+            $emailTotal = (clone $emailQuery)->count();
+            $emailRows = $emailQuery
+                ->orderByDesc('date_sent')
+                ->orderByDesc('log_id')
+                ->offset($offset)
+                ->limit($count)
+                ->get();
+            $emailLogs = [];
+            foreach ($emailRows as $row) {
+                $senderId = $row->sender_id !== null ? (int) $row->sender_id : null;
+                if ($senderId && !array_key_exists($senderId, $users)) {
+                    $users[$senderId] = Repo::user()->get($senderId, true)?->getFullName();
+                }
+                $emailLogs[] = [
+                    'logId' => (int) $row->log_id,
+                    'dateSent' => $row->date_sent,
+                    'sender' => $senderId ? $users[$senderId] : null,
+                    'from' => $row->from_address ?: null,
+                    'recipients' => $row->recipients ?: null,
+                    'subject' => $row->subject ?: null,
+                    'eventType' => $row->event_type !== null ? (int) $row->event_type : null,
+                ];
+            }
+            $result['emailLogsMax'] = $emailTotal;
+            $result['emailLogs'] = $emailLogs;
+        }
+        return $result;
+    }
+
+    public static function updateEventLogDate(ToolContext $ctx, array $args): array
+    {
+        $submission = $ctx->submission();
+        $logId = $ctx->requireInt('logId');
+        $row = DB::table('event_log')
+            ->where('log_id', $logId)
+            ->where('assoc_type', Application::ASSOC_TYPE_SUBMISSION)
+            ->where('assoc_id', $submission->getId())
+            ->first();
+        if (!$row) {
+            throw ToolError::notFound('Activity log entry');
+        }
+
+        $before = $row->date_logged;
+        $after = DateHelper::normalize($ctx->requireString('dateLogged'), 'dateLogged', $before, allowFuture: false);
+        $entry = Repo::eventLog()->get($logId);
+        $message = strip_tags((string) ($entry?->getTranslatedMessage() ?? $row->message ?? ''));
+        $changes = ['dateLogged' => ['before' => $before, 'after' => $after]];
+        $plan = [
+            'submissionId' => $submission->getId(),
+            'logId' => $logId,
+            'eventType' => $row->event_type !== null ? (int) $row->event_type : null,
+            'message' => $message,
+            'changes' => $changes,
+        ];
+        if (!$ctx->confirmed()) {
+            return $ctx->preview("Change the date of activity log entry #{$logId} on submission {$submission->getId()}.", $plan);
+        }
+
+        DB::table('event_log')
+            ->where('log_id', $logId)
+            ->where('assoc_type', Application::ASSOC_TYPE_SUBMISSION)
+            ->where('assoc_id', $submission->getId())
+            ->update(['date_logged' => $after]);
+
+        return ['applied' => true] + $plan + ['dateLogged' => $after];
+    }
+
+    public static function updateEmailLogDate(ToolContext $ctx, array $args): array
+    {
+        $submission = $ctx->submission();
+        $logId = $ctx->requireInt('logId');
+        $row = DB::table('email_log')
+            ->where('log_id', $logId)
+            ->where('assoc_type', Application::ASSOC_TYPE_SUBMISSION)
+            ->where('assoc_id', $submission->getId())
+            ->first();
+        if (!$row) {
+            throw ToolError::notFound('Email log entry');
+        }
+
+        $before = $row->date_sent;
+        $after = DateHelper::normalize($ctx->requireString('dateSent'), 'dateSent', $before, allowFuture: false);
+        $changes = ['dateSent' => ['before' => $before, 'after' => $after]];
+        $plan = [
+            'submissionId' => $submission->getId(),
+            'logId' => $logId,
+            'subject' => $row->subject ?: null,
+            'recipients' => $row->recipients ?: null,
+            'changes' => $changes,
+        ];
+        if (!$ctx->confirmed()) {
+            return $ctx->preview("Change the date of email log entry #{$logId} on submission {$submission->getId()}.", $plan);
+        }
+
+        DB::table('email_log')
+            ->where('log_id', $logId)
+            ->where('assoc_type', Application::ASSOC_TYPE_SUBMISSION)
+            ->where('assoc_id', $submission->getId())
+            ->update(['date_sent' => $after]);
+
+        return ['applied' => true] + $plan + ['dateSent' => $after];
     }
 }
