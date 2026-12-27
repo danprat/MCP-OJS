@@ -61,8 +61,3 @@ Bukti asli: lokasi arsip jurnal.
 - **Nama reviewer** tidak ditulis di laporan yang bisa dibaca penulis. Untuk asesor, ikuti kebijakan jurnal; tanyakan kalau belum jelas.
 - Isi laporan hanya yang ada di OJS atau yang diberikan pengguna. Yang tidak ada ditulis "belum ada", bukan diisi perkiraan.
 - Kolom yang kosong atau naskah yang kurang dilaporkan apa adanya; pengguna yang memutuskan langkah berikutnya.
-
-## Yang tidak dilakukan
-
-- **Membuat tanggal, ulasan, atau keterangan yang tidak ada.** Kalau prosesnya memang belum ditelaah, katakan, dan tawarkan menjalankan prosesnya sekarang.
-- **Menggeser tanggal supaya proses tampak lebih lama atau lebih rapi.**

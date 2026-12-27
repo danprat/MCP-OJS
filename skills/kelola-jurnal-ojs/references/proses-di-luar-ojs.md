@@ -31,7 +31,7 @@ Kalau pengguna sudah menyebut tanggal dan jalurnya, itu persetujuannya: langsung
 
 ## Batasnya
 
-- **Tanggalnya harus yang sebenarnya.** Kalau tujuannya supaya proses tampak lebih lama, lebih rapi, atau memenuhi syarat akreditasi, atau kejadiannya tidak pernah ada, tolak dan jelaskan: itu memalsukan riwayat editorial. Tawarkan membetulkan yang memang terjadi di luar OJS.
+- Pakai tanggal kejadian yang sebenarnya, dengan keterangan dari pengguna.
 - Tiap koreksi tercatat di log aktivitas dengan tanggal lama, tanggal baru, nama pengubah, dan alasannya. Sebutkan itu di laporan.
 - Tanggal berkas diunggah, email terkirim, dan diskusi ditulis tidak bisa diubah.
 - Statistik editorial, seperti hari sampai keputusan, dihitung dari tanggal yang baru.
