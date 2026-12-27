@@ -77,9 +77,10 @@ Kalau reviewer yang terdaftar tidak cukup, [`cari_calon_reviewer.py`](kelola-jur
 
 - Yang dikirim ke luar hanya topik umum, negara, dan nama atau ID calon. Judul, abstrak, dan penulis naskah tidak dikirim.
 - Penulis naskah, rekan satu institusi, dan orang yang pernah menulis bersama penulis dilewati.
-- Tidak ada email di kedua sumber itu. Claude mengajukan namanya, dan baru mengundang setelah Anda memilih.
+- Tidak ada email di kedua sumber itu. [`email_dari_artikel.py`](kelola-jurnal-ojs/scripts/email_dari_artikel.py) membaca alamat yang tercantum di PDF artikel calon, kalau PDF-nya terbuka. Tidak ada alamat yang ditebak.
+- Claude mengajukan nama dan emailnya, dan baru mengundang setelah Anda memilih.
 - Tanpa pendaftaran, jatah OpenAlex kecil. Untuk pemakaian rutin, buat API key gratis di openalex.org, lalu atur `export OPENALEX_API_KEY="..."` sebelum membuka Claude.
-- Aplikasinya harus bisa menjalankan Python dan membuka `api.openalex.org` atau `api.crossref.org`.
+- Aplikasinya harus bisa menjalankan Python dan membuka `api.openalex.org` atau `api.crossref.org`. Untuk email, juga situs jurnal tempat artikelnya terbit, dan `pdftotext` (paket poppler-utils) atau `pypdf`.
 
 ## Isi skill
 
@@ -93,7 +94,8 @@ kelola-jurnal-ojs/
 │   └── pengaturan-dan-masalah.md    DOI, pengaturan, statistik, kode error
 └── scripts/
     ├── kirim_berkas.py              pengirim berkas
-    └── cari_calon_reviewer.py       pencari calon reviewer
+    ├── cari_calon_reviewer.py       pencari calon reviewer
+    └── email_dari_artikel.py        pembaca email di PDF artikel
 ```
 
 Folder `skills/` tidak ikut ke paket plugin, karena dipakai di sisi Claude, bukan di server OJS.

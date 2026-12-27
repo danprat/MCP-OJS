@@ -8,7 +8,7 @@ Yang dikirim ke luar hanya kata kunci, negara, dan nama atau ID calon. Nama dan 
 naskah hanya dicocokkan di sini. Jangan memakai judul atau abstrak naskah sebagai kata kunci.
 OpenAlex dipakai lebih dulu, dan Crossref kalau OpenAlex menolak. Tanpa API key jatah OpenAlex kecil; untuk
 pemakaian rutin buat key gratis di openalex.org dan simpan sebagai OPENALEX_API_KEY di environment.
-Tidak ada alamat email di kedua sumber ini.
+Tidak ada alamat email di kedua sumber ini; "pdfUntukEmail" adalah artikel yang bisa dibaca email_dari_artikel.py.
 """
 import argparse
 import datetime
@@ -25,6 +25,10 @@ import urllib.request
 OPENALEX = 'https://api.openalex.org'
 CROSSREF = 'https://api.crossref.org'
 NEGARA = {'ID': 'indonesia', 'MY': 'malaysia', 'SG': 'singapore', 'TH': 'thailand', 'PH': 'philippines', 'VN': 'vietnam', 'BR': 'brazil', 'IN': 'india', 'AU': 'australia'}
+
+
+# Situs yang biasanya menolak skrip; dicoba terakhir.
+SULIT = ('sciencedirect.com', 'tandfonline.com', 'wiley.com', 'sagepub.com', 'oup.com', 'acm.org', 'researchgate.net')
 
 
 def bersih(teks):
@@ -58,10 +62,10 @@ def ambil(url, params, coba=3):
 
 def dari_openalex(saring, params):
     """Artikel dalam bentuk yang sama untuk kedua sumber."""
-    data = ambil(f'{OPENALEX}/works', {'filter': ','.join(saring), 'per_page': 100, 'select': 'id,doi,title,publication_year,authorships', **({'api_key': os.environ['OPENALEX_API_KEY']} if os.environ.get('OPENALEX_API_KEY') else {}), **params})
+    data = ambil(f'{OPENALEX}/works', {'filter': ','.join(saring), 'per_page': 100, 'select': 'id,doi,title,publication_year,authorships,best_oa_location', **({'api_key': os.environ['OPENALEX_API_KEY']} if os.environ.get('OPENALEX_API_KEY') else {}), **params})
     for w in data.get('results', []):
-        yield {'judul': w.get('title') or '', 'tahun': w.get('publication_year') or 0, 'doi': w.get('doi') or w.get('id'), 'penulis': [{
-            'id': (a.get('author') or {}).get('id'), 'nama': (a.get('author') or {}).get('display_name') or '', 'orcid': (a.get('author') or {}).get('orcid'),
+        yield {'judul': w.get('title') or '', 'tahun': w.get('publication_year') or 0, 'doi': w.get('doi') or w.get('id'), 'pdf': (w.get('best_oa_location') or {}).get('pdf_url'), 'penulis': [{
+            'id': (a.get('author') or {}).get('id'), 'nama': (a.get('author') or {}).get('display_name') or '', 'orcid': (a.get('author') or {}).get('orcid'), 'korespondensi': bool(a.get('is_corresponding')),
             'institusi': [i.get('display_name') for i in a.get('institutions') or [] if i.get('display_name')] or [s for s in a.get('raw_affiliation_strings') or [] if s],
             'negara': [i.get('country_code') for i in a.get('institutions') or [] if i.get('country_code')],
         } for a in w.get('authorships') or []]}
@@ -69,14 +73,15 @@ def dari_openalex(saring, params):
 
 def dari_crossref(saring, params):
     time.sleep(1)  # Crossref membatasi permintaan beruntun tanpa pendaftaran.
-    data = ambil(f'{CROSSREF}/works', {'filter': ','.join(saring), 'rows': 100, 'select': 'DOI,title,author,issued', **params})
+    data = ambil(f'{CROSSREF}/works', {'filter': ','.join(saring), 'rows': 100, 'select': 'DOI,title,author,issued,link', **params})
     for w in (data.get('message') or {}).get('items', []):
         tahun = ((w.get('issued') or {}).get('date-parts') or [[0]])[0][0] or 0
         penulis = []
         for a in w.get('author') or []:
             nama = ' '.join(x for x in (a.get('given'), a.get('family')) if x) or a.get('name') or ''
             penulis.append({'id': a.get('ORCID') or bersih(nama), 'nama': nama, 'orcid': a.get('ORCID'), 'institusi': [x.get('name') for x in a.get('affiliation') or [] if x.get('name')], 'negara': []})
-        yield {'judul': (w.get('title') or [''])[0], 'tahun': tahun, 'doi': f'https://doi.org/{w["DOI"]}' if w.get('DOI') else '', 'penulis': penulis}
+        yield {'judul': (w.get('title') or [''])[0], 'tahun': tahun, 'doi': f'https://doi.org/{w["DOI"]}' if w.get('DOI') else '', 'penulis': penulis,
+               'pdf': next((x.get('URL') for x in w.get('link') or [] if x.get('content-type') == 'application/pdf'), None)}
 
 
 def nama_sama(a, b):
@@ -147,12 +152,13 @@ def cari(o, negara, openalex):
                     continue
                 if negara and openalex and a['negara'] and negara not in a['negara']:
                     continue
-                c = orang.setdefault(a['id'], {'id': a['id'], 'nama': a['nama'], 'orcid': a['orcid'], 'institusi': [], 'tahun': 0, 'topik': set(), 'utama': set(), 'artikel': {}, 'rekan': set()})
+                c = orang.setdefault(a['id'], {'id': a['id'], 'nama': a['nama'], 'orcid': a['orcid'], 'institusi': [], 'tahun': 0, 'topik': set(), 'utama': set(), 'artikel': {}, 'rekan': set(), 'pdf': []})
                 c['topik'].add(kata)
                 if di_judul:
                     c['utama'].add(kata)
                 lama = c['artikel'].get(w['doi'] or w['judul'], {})
-                c['artikel'][w['doi'] or w['judul']] = {'judul': w['judul'], 'tahun': w['tahun'], 'tautan': w['doi'], 'topikDiJudul': di_judul or lama.get('topikDiJudul', False)}
+                c['artikel'][w['doi'] or w['judul']] = {'judul': w['judul'], 'tahun': w['tahun'], 'tautan': w['doi'], 'topikDiJudul': di_judul or lama.get('topikDiJudul', False),
+                                                           'pdf': w['pdf'], 'korespondensi': a.get('korespondensi', False)}
                 c['rekan'].update(x['nama'] for x in w['penulis'] if x['id'] != a['id'])
                 if a['institusi'] and w['tahun'] >= c['tahun']:
                     c['institusi'], c['tahun'] = a['institusi'], w['tahun']
@@ -176,11 +182,19 @@ def cari(o, negara, openalex):
                         if any(nama_sama(a['nama'], c['nama']) for a in w['penulis']))
             for w in lain:
                 c['rekan'].update(a['nama'] for a in w['penulis'])
+                if w['pdf'] and any(a['id'] == c['id'] and a.get('korespondensi') for a in w['penulis']):
+                    c['pdf'].append((w['tahun'], w['pdf']))
             rekan = next((r for r in c['rekan'] for n in o.penulis if nama_sama(r, n)), None)
             if rekan:
                 alasan = f'pernah menulis bersama {rekan}'
         ringkas = {'nama': c['nama'], 'institusi': c['institusi'][:2], 'orcid': c['orcid'], 'topik': sorted(c['topik']), 'jumlahArtikel': len(c['artikel']),
                    'artikel': sorted(c['artikel'].values(), key=lambda x: (not x['topikDiJudul'], -x['tahun']))[:3]}
+        # Email biasanya hanya ada untuk penulis korespondensi, dan yang terbaru lebih mungkin masih dipakai.
+        pdf = [x for _, x in sorted(c['pdf'], reverse=True)] + [x['pdf'] for x in sorted(c['artikel'].values(), key=lambda x: (not x['korespondensi'], -x['tahun'])) if x['pdf']]
+        if pdf:
+            ringkas['pdfUntukEmail'] = sorted(dict.fromkeys(pdf), key=lambda x: (urllib.parse.urlsplit(x).hostname or '').endswith(SULIT))[:4]
+            ringkas['korespondensiDiPdf'] = bool(c['pdf']) or any(x['korespondensi'] and x['pdf'] for x in c['artikel'].values())
+        ringkas['artikel'] = [{k: v for k, v in x.items() if k in ('judul', 'tahun', 'tautan', 'topikDiJudul') or (k == 'korespondensi' and v)} for x in ringkas['artikel']]
         if alasan:
             dilewati.append({'nama': c['nama'], 'alasan': alasan})
             continue
