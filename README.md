@@ -148,7 +148,26 @@ bearer_token_env_var = "OJS_MCP_TOKEN"
 }
 ```
 
-**Claude Desktop** (via [`mcp-remote`](https://www.npmjs.com/package/mcp-remote) until OAuth 2.1 is supported)
+**claude.ai, Claude Desktop & Claude mobile** (custom connector)
+
+Add it once at [claude.ai/customize/connectors](https://claude.ai/customize/connectors); it then works in the web, desktop and mobile apps. On Team and Enterprise plans an owner adds it in the organization settings.
+
+1. Choose **Add** › **Add custom connector** and enter the endpoint URL from the table above.
+2. Give the token as a fixed credential, not OAuth. Depending on what the dialog shows:
+   - **Sign-in method** › **API key**: paste the token alone and set **Send as** to **Authorization: Bearer**, which adds the word `Bearer`.
+   - **No sign-in** with **Request headers**: name `Authorization`, value `Bearer ojsmcp_…`, with the word `Bearer`.
+3. Choose **Add**, then ask Claude for your journals to check the connection.
+
+- **OJS must be reachable from the internet on port 443 (HTTPS).** The connection comes from Anthropic's servers, not from your computer. For an OJS on `localhost` or a private network, use Claude Code or `mcp-remote` below.
+- **On Team and Enterprise, everyone who uses the connector shares this token**, and so the OJS account behind it. Use a credential with only the journals and tools all of them may use, and leave Login As off unless all of them may act as others.
+- To change the token, remove the connector and add it again.
+
+See Anthropic's [guide to custom connectors](https://claude.com/docs/connectors/custom/remote-mcp); labels may change.
+
+<details>
+<summary>Claude Desktop with a local or private OJS (<code>mcp-remote</code>)</summary>
+
+[`mcp-remote`](https://www.npmjs.com/package/mcp-remote) runs on your computer, so it reaches what your computer reaches. It needs Node.js. In `claude_desktop_config.json`:
 
 ```json
 {
@@ -169,6 +188,8 @@ bearer_token_env_var = "OJS_MCP_TOKEN"
   }
 }
 ```
+
+</details>
 
 **Verify with `curl`**
 
@@ -567,7 +588,7 @@ Output fields use stable English names (`submissionId`, `stage` as a word, multi
 | **Official MCP TypeScript SDK 1.32.2** (`StreamableHTTPClientTransport`) | Bearer header, SSE responses | ✔ `initialize`, `tools/list` (filtered by credential), `tools/call`, `notifications/progress` via `onprogress`, refused call returned as `isError` |
 | **`curl` / Python** (`tools/dev/mcp.py`) | Bearer and `X-MCP-Token` | ✔ All tools, full editorial workflow, and acceptance criteria |
 
-Codex, Cursor, VS Code, and Gemini CLI share the same Streamable HTTP transport with Bearer auth; their configs are listed above but were not explicitly executed against this release.
+Codex, Cursor, VS Code, Gemini CLI, and custom connectors in Claude's apps use the same Streamable HTTP transport with Bearer auth; their setup is listed above but was not run against this release.
 
 <details>
 <summary>Acceptance Criteria (Verified on OJS 3.5.0.6)</summary>
@@ -626,21 +647,21 @@ python3 tools/dev/impersonation_workflow_test.py "$TOKEN3"
 
 ## Limitations
 
-- **Static Bearer token auth:** OAuth 2.1 is not yet implemented, so Claude Desktop and `claude.ai` connectors require `mcp-remote`.
+- **Static Bearer token auth:** OAuth 2.1 is not yet implemented. Clients must be able to send a fixed token in a header, as Claude's apps, Claude Code, Codex, Cursor, VS Code and Gemini CLI do. People who share a connector share its OJS account.
 - **`publish_issue` scope:** Does not send the "new issue" reader notification or run the public-identifier assignment form for non-DOI pubId plugins (DOIs are assigned as in the issue grid).
 - **Queued DOI deposits:** Deposits execute through OJS's job runner (`list_dois` reports progress/outcome). Registration agency credentials must still be configured in the agency plugin.
 - **Payments scope:** Covers fees, settings, completed payments, and publication fee status. Subscriptions (types, individual, and institutional) are not yet supported.
 - **People management:** Invitations follow the OJS 3.5 email acceptance flow; passwords can never be set by agents, and user edits require `Validation::canAdminister()`.
-- **Protocol scope:** No MCP resources or prompts yet; no server-initiated (`GET`) event stream.
+- **Protocol scope:** Tools only; no MCP resources or prompts yet (see the roadmap), and no server-initiated (`GET`) event stream.
 - **File handling:** Transfers use base64 within the configured size limit. PDF and Word text extraction depends on OJS `[search]` helper binaries (see [Quick Start](#quick-start)).
 - **Language:** The management UI, documentation, and tool descriptions sent to agents are English-only.
 
 ## Roadmap
 
-1. **OAuth 2.1** authorization (MCP authorization spec) for remote clients without static tokens (Claude connectors, ChatGPT), with per-journal and per-tool consent.
+1. **OAuth 2.1** authorization (MCP authorization spec) so that each person signs in with their own OJS account instead of sharing a token, and for clients that only take OAuth, with per-journal and per-tool consent.
 2. Rule-based editor assignment suggestions (section, keywords, workload) and similarity-based reviewer suggestions.
 3. Reader notifications and pubId assignment on issue publication; issue and galley DOIs; subscriptions.
-4. MCP resources (submission files, journal policies) and prompts (decision letters, reviewer invitations).
+4. MCP prompts (decision letters, reviewer invitations) and resources (submission files, journal policies), for clients that offer them in menus. Agents already do all of this with tools: `record_decision`, `assign_reviewer`, `get_submission_file`, `get_journal_settings`.
 5. IP allow-lists, per-credential rate limits, CSV audit log export, and retention policies.
 6. Publication in the PKP Plugin Gallery.
 
