@@ -1,6 +1,6 @@
 # Siklus naskah, langkah demi langkah
 
-Isi: [1. Naskah masuk](#1-naskah-masuk) · [2. Mengundang reviewer](#2-mengundang-reviewer) · [3. Selama review](#3-selama-review) · [4. Keputusan](#4-keputusan) · [5. Revisi dan putaran baru](#5-revisi-dan-putaran-baru) · [6. Penyuntingan](#6-penyuntingan) · [7. Produksi dan terbit](#7-produksi-dan-terbit) · [8. Setelah terbit](#8-setelah-terbit)
+Isi: [1. Naskah masuk](#1-naskah-masuk) · [2. Mengundang reviewer](#2-mengundang-reviewer) · [3. Selama review](#3-selama-review) · [4. Keputusan](#4-keputusan) · [5. Revisi dan putaran baru](#5-revisi-dan-putaran-baru) · [6. Penyuntingan](#6-penyuntingan) · [7. Produksi dan terbit](#7-produksi-dan-terbit) · [8. Setelah terbit](#8-setelah-terbit) · [9. Mengoreksi tanggal dan log](#9-mengoreksi-tanggal-dan-log)
 
 ## 1. Naskah masuk
 
@@ -107,9 +107,9 @@ Artikel yang sudah terbit tetap bisa diubah, dan pembaca langsung melihatnya. Pi
 
 `update_galley`, `delete_galley`, `add_contributor`, `remove_contributor`, `update_issue`, dan `delete_issue` ada sejak MCP OJS 5.4.3.0, pada token yang dibuat sesudahnya. Kalau tidak ada, arahkan ke halaman web dan jangan memakai `create_galley` sebagai pengganti.
 
-## 9. Mengoreksi tanggal alur naskah
+## 9. Mengoreksi tanggal dan log
 
-Hanya untuk **Journal Manager** atau **Site Admin** (`ToolRegistry::MANAGERS`). Tanggal masa depan ditolak untuk riwayat (hanya boleh pada tenggat review `dateResponseDue` dan `dateDue`), dan setiap perubahan tercatat di activity log OJS (tanpa nama reviewer untuk menjaga review tertutup).
+Hanya untuk **Journal Manager** atau **Site Admin**. Jalankan langsung dengan akun manager/admin (jangan memakai `actAs` / Login As).
 
 | Tanggal | Tool |
 |---|---|
@@ -121,4 +121,27 @@ Hanya untuk **Journal Manager** atau **Site Admin** (`ToolRegistry::MANAGERS`). 
 | Tanggal Email Log (`email_log`) | `update_email_log_date` (ambil `logId` dari `get_submission_history` dengan `includeEmails: true`) |
 | Tanggal terbit artikel atau edisi (`datePublished`) | `update_publication_metadata` atau `update_issue` |
 
-Format tanggal: `YYYY-MM-DD` (jam lama dipertahankan) atau `YYYY-MM-DD HH:MM:SS`. Tool pengoreksian tanggal alur naskah dan log OJS ada sejak MCP OJS 5.5.1.0. Pengubahan tanggal `event_log` dan `email_log` tidak menambah entri baru di Activity Log naskah, namun tetap tercatat di Audit Log keamanan MCP (yang tidak bisa diedit).
+**Urutan kerja:**
+
+1. Baca semua keadaan sekarang dulu: `get_submission`, `get_submission_workflow`, `list_submission_files`, `list_reviews`, dan `get_submission_history` dengan `includeEmails: true`.
+2. Ubah tanggal data utamanya lebih dulu (`update_submission_dates`, `update_decision_date`, `update_submission_file_dates`, `update_review_dates`, serta `update_publication_metadata` / `update_issue` untuk `datePublished`). Secara bawaan `syncLogs: true` otomatis ikut menyelaraskan tanggal `event_log`, `email_log`, dan komentar review (`submission_comments`) yang cocok. Bila ingin Activity Log naskah bersih tanpa baris `"dates changed"` (mis. migrasi *back-issue*), tambahkan `logEvent: false` (Audit Log keamanan MCP tetap mencatat setiap panggilan). Catatan: `update_publication_metadata` (`datePublished`) memperbarui `dateLastActivity` ke waktu sekarang, jadi bila `dateLastActivity` juga dibackdate, jalankan `update_submission_dates` (`dateLastActivity`) **setelah** `update_publication_metadata`.
+3. Periksa kembali `get_submission_history` dengan `includeEmails: true`; kalau masih ada entri `event_log` atau `email_log` lain yang belum ikut tersinkron (mis. penugasan peserta atau diskusi), rapikan dengan `update_event_log_date` / `update_email_log_date`.
+4. Baca kembali keadaannya (`get_submission`, `get_submission_workflow`, `list_reviews`, `list_submission_files`, `get_submission_history` dengan `includeEmails: true`) sebelum melapor selesai.
+
+**Jika pengguna hanya memberi tanggal terbit (hitung mundur):**
+
+- Periksa apakah PDF galley mencantumkan teks *Article History* (*Received / Revised / Accepted*). Bila ada, gunakan tanggal yang tertera di PDF supaya konsisten.
+- Jika tidak ada, susun usulan jadwal mundur di hari kerja yang realistis dan menjaga urutan kronologis (mis. ±60 hari sebelum tanggal terbit; variasikan sedikit bila ada beberapa artikel dalam satu edisi).
+- **Tampilkan tabel usulan jadwal dulu** untuk disetujui pengguna sebelum menjalankan perubahan. Begitu disetujui, eksekusi seluruh tahap sampai selesai.
+
+**Aturan & jebakan:**
+
+- Format tanggal: `YYYY-MM-DD` (jam lama dipertahankan; jika hari ini, dibatasi ke waktu saat ini) atau `YYYY-MM-DD HH:MM:SS`. Tanggal masa depan ditolak untuk riwayat; hanya `dateResponseDue` dan `dateDue` yang boleh di masa depan.
+- Jaga urutan kronologis agar masuk akal: kirim ≤ kirim review ≤ review ≤ minta revisi ≤ unggah revisi (`createdAt` ≤ `updatedAt`, dan `updatedAt` berkas `review_revision` lebih baru daripada `dateDecided` keputusan minta revisi) ≤ terima ≤ terbit.
+- `syncLogs` (bawaan `true`) otomatis menyelaraskan entri `event_log`, `email_log`, dan komentar review (`submission_comments`) yang terkait; kirim `syncLogs: false` bila hanya ingin mengubah tanggal entitas utamanya.
+- `logEvent` (bawaan `true`) menambahkan baris `"dates changed"` di Activity Log naskah; kirim `logEvent: false` untuk migrasi *back-issue* yang bersih. Audit Log keamanan MCP (**Settings › MCP OJS › Audit log**) tetap mencatat setiap panggilan secara permanen dan tidak bisa diubah lewat MCP.
+- `update_review_dates` **tidak mengirim email** dan tidak mencantumkan nama reviewer di Activity Log (untuk perpanjangan tenggat yang ikut mengabari reviewer, pakai `update_review_assignment`). Tanggal riwayat review yang belum pernah terisi (`date_not_set`) tidak bisa diisi paksa: selesaikan dulu langkah alurnya.
+- `update_submission_dates` menolak pengubahan `dateSubmitted` pada draf (`not_submitted`) dan menjaga `dateLastActivity` tetap utuh bila tidak ikut diubah.
+- `update_event_log_date` dan `update_email_log_date` tidak menambah baris baru di Activity Log naskah, namun tetap tercatat di Audit Log keamanan MCP.
+
+Keenam tool koreksi tanggal dan log ini ada sejak MCP OJS **5.5.1.0**, pada token yang dibuat sesudahnya (dan dicentang saat membuat token). Kalau tidak ada di daftar tools, arahkan pengguna membuat token baru setelah upgrade.

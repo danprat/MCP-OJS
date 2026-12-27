@@ -417,14 +417,14 @@ Output fields use stable English names (`submissionId`, `stage` as a word, multi
 | submissions | `get_submission_workflow` |  | Where a submission is in the workflow: stage, status, review rounds, decisions taken, participants of each stage, the stages the account works on, and the decisions the account may record now. |
 | submissions | `check_submission_requirements` |  | Run the checks OJS makes when a submission is submitted (required metadata, languages, files, contributors), including those added by plugins such as requiredAuthorMetadata and requiredMultilingualMetadata, and list what is missing. Editors may be exempt from some plugin rules. |
 | submissions | `delete_draft_submission` | ✎⚠ | Delete for good a submission the author never submitted. |
-| submissions | `update_submission_dates` | ✎ | Correct `dateSubmitted` and/or `dateLastActivity` of a submission (managers only; no future dates; logged in the activity log). |
-| submissions | `get_submission_history` |  | The activity log of a submission (assignments, decisions, files, emails sent), newest first, with `logId` on each entry. Pass `includeEmails=true` to also list sent email log entries (`email_log`). |
+| submissions | `update_submission_dates` | ✎ | Correct `dateSubmitted` and/or `dateLastActivity` of a submission (managers only; no future dates; `syncLogs` aligns `event_log`/`email_log` by default; optional `logEvent=false` while MCP audit log always records). |
+| submissions | `get_submission_history` |  | The activity log of a submission (assignments, decisions, files, emails sent), newest first, with `logId` on each entry. Pass `includeEmails=true` to also list sent email log entries (`email_log`). Restricted to deciders (managers and section editors). |
 | submissions | `update_event_log_date` | ✎ | Correct `dateLogged` of an activity log entry (`event_log`) of a submission (managers only; no future dates; recorded in MCP audit log only). |
 | submissions | `update_email_log_date` | ✎ | Correct `dateSent` of a sent email log entry (`email_log`) of a submission (managers only; no future dates; recorded in MCP audit log only). |
 | workflow | `record_decision` | ✎⚠ | Record an editorial decision on a submission (send to review, request revisions, accept, decline, send to production, recommendations...). The decision must belong to the current stage; get_submission_workflow lists the ones the account may take now. Sends the decision emails of the journal unless skipped, and copies the selected files to the next stage. |
 | workflow | `assign_participant` | ✎ | Assign a user to a submission in a user group (editor, section editor, copyeditor, layout editor, proofreader...) or change the options of an existing assignment. The user must belong to the user group, and the group must take part in the stage. Optionally sends the user a message (opens a discussion). |
 | workflow | `remove_participant` | ✎⚠ | Remove a participant assignment (stageAssignmentId from get_submission_workflow). |
-| workflow | `update_decision_date` | ✎ | Correct the `dateDecided` of an editorial decision (managers only; no future dates; logged in the activity log). |
+| workflow | `update_decision_date` | ✎ | Correct the `dateDecided` of an editorial decision (managers only; no future dates; `syncLogs` aligns `event_log`/`email_log` by default; optional `logEvent=false` while MCP audit log always records). |
 
 </details>
 
@@ -442,7 +442,7 @@ Output fields use stable English names (`submissionId`, `stage` as a word, multi
 | review | `unassign_reviewer` | ✎⚠ | Cancel a review the reviewer accepted, or remove an invitation not yet answered. Notifies the reviewer unless sendEmail=false. |
 | review | `reinstate_reviewer` | ✎ | Reinstate a cancelled review. Notifies the reviewer unless sendEmail=false. |
 | review | `confirm_review` | ✎ | Mark a review as read and considered by the editor (as the "Confirm" button does), optionally rating the reviewer (1-5), and optionally thank the reviewer by email. |
-| review | `update_review_dates` | ✎ | Correct review history and due dates without emailing the reviewer (managers only; future dates refused for history, allowed for due dates; logged without the reviewer name). |
+| review | `update_review_dates` | ✎ | Correct review history and due dates without emailing the reviewer (managers only; future dates refused for history, allowed for due dates; `syncLogs` aligns `event_log`, `email_log`, and review comments by default; optional `logEvent=false` while MCP audit log always records). |
 
 </details>
 
@@ -492,7 +492,7 @@ Output fields use stable English names (`submissionId`, `stage` as a word, multi
 | files | `update_galley` | ✎ | Replace the file of a galley, or change its label or language, also in a published version, with a warning: readers get the new file at once. |
 | files | `delete_galley` | ✎⚠ | Delete a galley from one version. Other versions keep theirs. |
 | files | `delete_submission_file` | ✎⚠ | Delete a file uploaded by mistake, also from a draft. |
-| files | `update_submission_file_dates` | ✎ | Correct `createdAt` and/or `updatedAt` (or both via `date`) of a submission or revision file (managers only; no future dates; logged in the activity log). |
+| files | `update_submission_file_dates` | ✎ | Correct `createdAt` and/or `updatedAt` (or both via `date`) of a submission or revision file (managers only; no future dates; `syncLogs` aligns `event_log` and revision `email_log` by default; optional `logEvent=false` while MCP audit log always records). |
 
 </details>
 

@@ -76,4 +76,45 @@ class AuditLogTest extends PKPTestCase
             'saveDraft' => false,
         ], $details);
     }
+
+    public function testDateAndLogDetailsFiltering(): void
+    {
+        $details = AuditLog::safeDetails([
+            'journal' => 'journala',
+            'submissionId' => 22,
+            'logId' => 91,
+            'decisionId' => 7,
+            'dateLogged' => '2024-03-08 07:08:09',
+            'dateSent' => '2024-03-10 12:13:14',
+            'dateSubmitted' => '2024-02-29 09:15:30',
+            'dateLastActivity' => '2024-03-01 10:20:30',
+            'dateDecided' => '2024-05-01 16:00:00',
+            'createdAt' => '2024-04-18 08:00:00',
+            'updatedAt' => '2024-04-20 09:30:00',
+            'dateAssigned' => '2024-03-06 09:00:00',
+            'dateDue' => '2024-04-01 23:59:59',
+            'syncLogs' => true,
+            'logEvent' => false,
+            'includeEmails' => true,
+            'subject' => 'Should be dropped',
+        ]);
+        $this->assertSame([
+            'journal' => 'journala',
+            'submissionId' => 22,
+            'logId' => 91,
+            'decisionId' => 7,
+            'dateLogged' => '2024-03-08 07:08:09',
+            'dateSent' => '2024-03-10 12:13:14',
+            'dateSubmitted' => '2024-02-29 09:15:30',
+            'dateLastActivity' => '2024-03-01 10:20:30',
+            'dateDecided' => '2024-05-01 16:00:00',
+            'createdAt' => '2024-04-18 08:00:00',
+            'updatedAt' => '2024-04-20 09:30:00',
+            'dateAssigned' => '2024-03-06 09:00:00',
+            'dateDue' => '2024-04-01 23:59:59',
+            'syncLogs' => true,
+            'logEvent' => false,
+            'includeEmails' => true,
+        ], $details);
+    }
 }

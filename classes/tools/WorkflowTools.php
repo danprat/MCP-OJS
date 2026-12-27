@@ -140,12 +140,14 @@ class WorkflowTools
             new ToolDefinition(
                 'update_decision_date',
                 'Change decision date',
-                'Correct the date an editorial decision was recorded (decisionId from get_submission_workflow; YYYY-MM-DD or YYYY-MM-DD HH:MM:SS; time is kept when only a date is given; future dates are refused; logged in the activity log). Manager-only.',
+                'Correct the date an editorial decision was recorded (decisionId from get_submission_workflow; YYYY-MM-DD or YYYY-MM-DD HH:MM:SS; time is kept when only a date is given; future dates are refused). Automatically aligns matching Activity Log and Email Log entries unless syncLogs=false, and optionally skips writing a "dates changed" entry in event_log (logEvent=false; MCP Audit Log still records every call). Manager-only.',
                 'workflow',
                 ['properties' => [
                     'submissionId' => $submissionId,
                     'decisionId' => ['type' => 'integer', 'description' => 'Decision ID (from get_submission_workflow).'],
                     'dateDecided' => ['type' => 'string', 'description' => 'YYYY-MM-DD or YYYY-MM-DD HH:MM:SS; time is kept when only a date is given; future dates are refused.'],
+                    'syncLogs' => ['type' => 'boolean', 'description' => 'Automatically align matching Activity Log (event_log), Email Log (email_log), and review comment timestamps. Default true.'],
+                    'logEvent' => ['type' => 'boolean', 'description' => 'Record a "dates changed" entry in the submission Activity Log (event_log). Pass false for clean historical/back-issue migration; MCP Audit Log still records every call. Default true.'],
                 ], 'required' => ['submissionId', 'decisionId', 'dateDecided']],
                 ToolRegistry::MANAGERS,
                 self::updateDecisionDate(...),
@@ -502,6 +504,13 @@ class WorkflowTools
         $decisionName = self::decisionName((int) $decision->getData('decision'));
         $type = $decision->getDecisionType();
         $changes = ['dateDecided' => ['before' => $before, 'after' => $after]];
+        $syncLogs = $ctx->boolArg('syncLogs', true);
+        $logEvent = $ctx->boolArg('logEvent', true);
+        $syncPlan = $syncLogs
+            ? DateHelper::planDecisionSync($submission->getId(), $decision->getId(), $type, $before, $after)
+            : DateHelper::emptySyncPlan();
+        $syncedSummary = DateHelper::syncSummary($syncPlan);
+
         $plan = [
             'submissionId' => $submission->getId(),
             'decisionId' => $decision->getId(),
@@ -510,6 +519,9 @@ class WorkflowTools
             'stage' => Formatter::stageName((int) $decision->getData('stageId')),
             'round' => $decision->getData('round'),
             'changes' => $changes,
+            'syncLogs' => $syncLogs,
+            'logEvent' => $logEvent,
+            'synced' => $syncedSummary,
         ];
         if (!$ctx->confirmed()) {
             return $ctx->preview("Change the date of decision #{$decision->getId()} ({$decisionName}) on submission {$submission->getId()}.", $plan);
@@ -521,13 +533,16 @@ class WorkflowTools
             ->where('submission_id', $submission->getId())
             ->update(['date_decided' => $after]);
 
-        DateHelper::logChange(
-            $ctx,
-            $submission->getId(),
-            PKPSubmissionEventLogEntry::SUBMISSION_LOG_EDITOR_DECISION,
-            "Decision #{$decision->getId()} ({$decisionName}) date changed: " . DateHelper::formatChanges($changes) . '.',
-        );
+        $synced = $syncLogs ? DateHelper::applySync($submission->getId(), $syncPlan) : $syncedSummary;
+        if ($logEvent) {
+            DateHelper::logChange(
+                $ctx,
+                $submission->getId(),
+                PKPSubmissionEventLogEntry::SUBMISSION_LOG_EDITOR_DECISION,
+                "Decision #{$decision->getId()} ({$decisionName}) date changed: " . DateHelper::formatChanges($changes) . '.',
+            );
+        }
 
-        return ['applied' => true] + $plan + ['dateDecided' => $after];
+        return ['applied' => true] + $plan + ['dateDecided' => $after, 'synced' => $synced];
     }
 }

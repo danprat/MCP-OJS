@@ -12,6 +12,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 import urllib.request
 
 BASE = os.environ.get('OJS_BASE', 'http://localhost/index.php').rstrip('/')
@@ -159,6 +160,7 @@ check('file date change is logged in activity history', any(f'Submission file #{
 
 # --- 4. Review history & due dates ---
 refused('role_required', 'update_review_dates', 'editor', submissionId=sid, reviewAssignmentId=review_id, dateAssigned='2024-03-06')
+refused('not_found', 'update_review_dates', submissionId=other, reviewAssignmentId=review_id, dateAssigned='2024-03-06')
 refused('date_not_set', 'update_review_dates', submissionId=sid, reviewAssignmentId=review_id, dateCancelled='2024-03-10')
 refused('future_date', 'update_review_dates', submissionId=sid, reviewAssignmentId=review_id, dateCompleted='2099-01-01')
 preview('update_review_dates', submissionId=sid, reviewAssignmentId=review_id, dateAssigned='2024-03-06 09:00:00')
@@ -189,6 +191,11 @@ check('review date change is logged without reviewer name',
 # --- 5. Activity log (event_log) & email log (email_log) dates ---
 other_wf = do('get_submission_workflow', submissionId=other)
 do('record_decision', submissionId=other, decision='decline')
+assistant_group = next(g['userGroupId'] for g in journal['userGroups'] if g['role'] == 'assistant')
+assistant_name = f'assistant{int(time.time())}'
+assistant_user = do('create_user', email=f'{assistant_name}@example.org', username=assistant_name, givenName={'en': 'Test'}, familyName={'en': 'Assistant'}, userGroupIds=[assistant_group], sendEmail=False)
+do('assign_participant', submissionId=sid, userId=assistant_user['userId'], userGroupId=assistant_group)
+refused('role_required', 'get_submission_history', assistant_name, submissionId=sid, includeEmails=True)
 hist_full = do('get_submission_history', submissionId=sid, includeEmails=True, count=100)
 other_hist = do('get_submission_history', submissionId=other, includeEmails=True, count=100)
 check('get_submission_history exposes logId on items', all(isinstance(i.get('logId'), int) for i in hist_full['items']), hist_full['items'][:2])
@@ -236,6 +243,94 @@ if hist_full.get('emailLogs') and other_hist.get('emailLogs'):
     do('update_email_log_date', submissionId=sid, logId=target_em['logId'], dateSent='2024-03-10 12:13:14')
     em_after = next(i for i in do('get_submission_history', submissionId=sid, includeEmails=True, count=100)['emailLogs'] if i['logId'] == target_em['logId'])
     check('email log explicit datetime updated', em_after['dateSent'] == '2024-03-10 12:13:14', em_after)
+
+# --- 6. Automatic log/comment sync (syncLogs) & clean migration (logEvent=false) ---
+s2 = do('author_create_submission', 'author', submit=True, files=[{'fileName': 'sync.txt', 'contentBase64': b64('Sync test.')}], **article)['submissionId']
+# Check submission sync with logEvent=false
+h_s2_before = do('get_submission_history', submissionId=s2, includeEmails=True, count=100)
+r_sub_sync = do('update_submission_dates', submissionId=s2, dateSubmitted='2024-01-05 09:00:00', logEvent=False)
+h_s2_after = do('get_submission_history', submissionId=s2, includeEmails=True, count=100)
+check('submission syncLogs aligns submit event_log and email_log',
+      r_sub_sync['synced']['eventLog'] >= 1
+      and any(i['eventType'] == 0x10000001 and i['date'] == '2024-01-05 09:00:00' for i in h_s2_after['items']),
+      {'synced': r_sub_sync['synced'], 'items': h_s2_after['items']})
+check('logEvent=false does not add a new event_log entry', h_s2_after['itemsMax'] == h_s2_before['itemsMax'],
+      {'before': h_s2_before['itemsMax'], 'after': h_s2_after['itemsMax']})
+
+# Check syncLogs=false leaves event_log unchanged
+r_sub_nosync = do('update_submission_dates', submissionId=s2, dateSubmitted='2024-01-06 09:00:00', syncLogs=False, logEvent=False)
+h_s2_nosync = do('get_submission_history', submissionId=s2, count=100)
+check('syncLogs=false leaves event_log date untouched',
+      r_sub_nosync['synced'] == {'eventLog': 0, 'emailLog': 0, 'reviewComments': 0}
+      and any(i['eventType'] == 0x10000001 and i['date'] == '2024-01-05 09:00:00' for i in h_s2_nosync['items']),
+      {'synced': r_sub_nosync['synced'], 'items': h_s2_nosync['items']})
+
+# Progress s2 through review, comment, revision, and decisions
+do('record_decision', submissionId=s2, decision='send_to_review')
+rev2 = do('assign_reviewer', submissionId=s2, reviewerId=reviewer['userId'], reviewMethod='double_anonymous', sendEmail=True)['reviewAssignmentId']
+do('reviewer_respond_request', 'reviewer', reviewAssignmentId=rev2, decision='accept')
+do('reviewer_submit_review', 'reviewer', reviewAssignmentId=rev2, recommendation='revisions_required', commentsForAuthor='Sync comment test.')
+do('confirm_review', submissionId=s2, reviewAssignmentId=rev2, thankReviewer=True)
+do('record_decision', submissionId=s2, decision='request_revisions')
+do('author_upload_revision', 'author', submissionId=s2, fileName='sync-rev1.txt', contentBase64=b64('Sync revised.'))
+rev2_file = next(f for f in do('list_submission_files', submissionId=s2, fileStages=['review_revision'])['files'] if f['name'] == 'sync-rev1.txt')
+do('record_decision', submissionId=s2, decision='accept')
+
+wf2 = {d['decision']: d['decisionId'] for d in do('get_submission_workflow', submissionId=s2)['decisions']}
+h_before_clean = do('get_submission_history', submissionId=s2, includeEmails=True, count=100)
+
+r_dec1 = do('update_decision_date', submissionId=s2, decisionId=wf2['send_to_review'], dateDecided='2024-01-10 10:00:00', logEvent=False)
+r_dec2 = do('update_decision_date', submissionId=s2, decisionId=wf2['request_revisions'], dateDecided='2024-01-25 14:00:00', logEvent=False)
+r_dec3 = do('update_decision_date', submissionId=s2, decisionId=wf2['accept'], dateDecided='2024-02-05 16:00:00', logEvent=False)
+check('decision syncLogs aligns event_log and email_log per decision',
+      r_dec1['synced']['eventLog'] >= 1 and r_dec2['synced']['eventLog'] >= 1 and r_dec3['synced']['eventLog'] >= 1,
+      {'d1': r_dec1['synced'], 'd2': r_dec2['synced'], 'd3': r_dec3['synced']})
+
+r_file_sync = do('update_submission_file_dates', submissionId=s2, fileId=rev2_file['fileId'], date='2024-01-30 13:00:00', logEvent=False)
+check('revision file syncLogs aligns event_log upload entry', r_file_sync['synced']['eventLog'] >= 1, r_file_sync['synced'])
+
+r_rev_sync = do(
+    'update_review_dates',
+    submissionId=s2,
+    reviewAssignmentId=rev2,
+    dateAssigned='2024-01-11 09:00:00',
+    dateNotified='2024-01-11 09:05:00',
+    dateConfirmed='2024-01-13 11:00:00',
+    dateCompleted='2024-01-20 15:00:00',
+    dateConsidered='2024-01-22 10:00:00',
+    dateAcknowledged='2024-01-22 10:05:00',
+    logEvent=False,
+)
+check('review syncLogs aligns event_log, email_log, and reviewComments',
+      r_rev_sync['synced']['eventLog'] >= 3 and r_rev_sync['synced']['emailLog'] >= 2 and r_rev_sync['synced']['reviewComments'] >= 1,
+      r_rev_sync['synced'])
+
+h_after_clean = do('get_submission_history', submissionId=s2, includeEmails=True, count=100)
+check('logEvent=false across all 4 tools adds zero new event_log rows',
+      h_after_clean['itemsMax'] == h_before_clean['itemsMax']
+      and not any('dates changed:' in i['message'] for i in h_after_clean['items']),
+      {'beforeMax': h_before_clean['itemsMax'], 'afterMax': h_after_clean['itemsMax']})
+
+# Verify submission_comments.date_posted and email_log timestamps via PHP inside OJS
+db_check = subprocess.run([*PHP, '-r', f"""
+require 'tools/bootstrap.php';
+use Illuminate\\Support\\Facades\\DB;
+$comments = DB::table('submission_comments')->where('submission_id', {s2})->where('assoc_id', {rev2})->pluck('date_posted')->all();
+$emails = DB::table('email_log')->where('assoc_type', 1048585)->where('assoc_id', {s2})->pluck('date_sent')->all();
+$audit = DB::table('mcp_ojs_audit')->where('submission_id', {s2})->where('tool', 'update_submission_dates')->orderByDesc('audit_id')->first();
+echo json_encode(['comments' => $comments, 'emails' => $emails, 'audit' => $audit ? json_decode($audit->details, true) : null]) . "\\n";
+"""], capture_output=True, text=True)
+db_lines = [l for l in db_check.stdout.splitlines() if l.startswith('{')]
+db_data = json.loads(db_lines[-1]) if db_lines else {}
+check('review comment date_posted synced to dateCompleted',
+      db_data.get('comments') == ['2024-01-20 15:00:00'], db_data.get('comments'))
+check('review and decision emails synced into 2024-01/02',
+      any(d == '2024-01-22 10:05:00' for d in db_data.get('emails', []))
+      and any(d == '2024-01-11 09:05:00' for d in db_data.get('emails', [])),
+      db_data.get('emails'))
+check('MCP audit log still records calls with logEvent=false and syncLogs=false',
+      isinstance(db_data.get('audit'), dict) and db_data['audit'].get('logEvent') is False and db_data['audit'].get('syncLogs') is False,
+      db_data.get('audit'))
 
 print(f'\n{passed} passed, {fails} failed')
 sys.exit(1 if fails else 0)

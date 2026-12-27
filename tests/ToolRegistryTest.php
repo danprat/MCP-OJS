@@ -88,6 +88,7 @@ class ToolRegistryTest extends PKPTestCase
         foreach (['whoami', 'login_as', 'logout_as'] as $name) {
             $this->assertTrue(ToolRegistry::get($name)->asOwner, $name);
         }
+        $this->assertSame(ToolRegistry::DECIDERS, ToolRegistry::get('get_submission_history')->roles, 'get_submission_history');
     }
 
     public function testReadOnlyPresetHoldsNoWriteTool(): void

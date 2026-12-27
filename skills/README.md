@@ -6,12 +6,12 @@ MCP OJS memberi Claude tools untuk bekerja di OJS. Skill memberi tahu cara memak
 
 | Skill | Kegunaan |
 | :--- | :--- |
-| [`kelola-jurnal-ojs`](kelola-jurnal-ojs) | Mengelola jurnal dari naskah masuk sampai terbit: cek harian, seleksi, reviewer, keputusan, revisi, penyuntingan, edisi, DOI, akun, dan statistik |
+| [`kelola-jurnal-ojs`](kelola-jurnal-ojs) | Mengelola jurnal dari naskah masuk sampai terbit: cek harian, seleksi, reviewer, keputusan, revisi, penyuntingan, edisi, DOI, akun, statistik, serta koreksi tanggal & log |
 
 ## Yang dibutuhkan
 
 - Plugin MCP OJS sudah terpasang dan tersambung ke Claude ([caranya](../README.md#quick-start)).
-- Versi 5.4.3.0 atau lebih baru, supaya naskah penulis bisa dimasukkan dan kesalahan bisa dibetulkan, juga setelah terbit. Bagian lain tetap jalan di versi sebelumnya.
+- Versi 5.5.1.0 atau lebih baru, supaya naskah penulis bisa dimasukkan, kesalahan bisa dibetulkan (juga setelah terbit), serta tanggal alur naskah dan log aktivitas/email bisa dikoreksi. Bagian lain tetap jalan di versi sebelumnya.
 - Token yang dibuat setelah upgrade. Daftar tools sebuah token tetap sejak dibuat, jadi token lama tidak mendapat tools baru.
 
 ## Memasang
@@ -43,6 +43,7 @@ Tulis seperti biasa. Nama skill atau tools tidak perlu disebut.
 - "Ini revisi dari Pak Budi, dikirim lewat WhatsApp. Masukkan ke naskah 15."
 - "Buatkan akun reviewer untuk Bu Lina, jangan kirim email dulu."
 - "Terbitkan naskah 9 di edisi baru Vol. 2 No. 1."
+- "Ubah tanggal submit naskah 12 jadi 15 Januari 2025, lalu rapikan tanggal revisi dan log-nya."
 
 Yang bisa Anda harapkan:
 
@@ -88,7 +89,7 @@ Kalau reviewer yang terdaftar tidak cukup, [`cari_calon_reviewer.py`](kelola-jur
 kelola-jurnal-ojs/
 ├── SKILL.md                         aturan utama dan peta siklus naskah
 ├── references/
-│   ├── siklus-naskah.md             langkah tiap tahap, dari naskah masuk sampai terbit
+│   ├── siklus-naskah.md             langkah tiap tahap, dari naskah masuk sampai terbit, koreksi tanggal dan log
 │   ├── peran-dan-akun.md            Login As, akun baru, naskah dan ulasan titipan
 │   ├── calon-reviewer-luar.md      mencari reviewer baru di OpenAlex dan Crossref
 │   └── pengaturan-dan-masalah.md    DOI, pengaturan, statistik, kode error

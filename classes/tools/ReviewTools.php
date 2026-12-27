@@ -214,7 +214,7 @@ class ReviewTools
             new ToolDefinition(
                 'update_review_dates',
                 'Change review history dates',
-                'Correct review assignment dates (assigned, notified, confirmed, completed, considered, acknowledged, reminded, rated, cancelled, response due, review due) without emailing the reviewer (YYYY-MM-DD or YYYY-MM-DD HH:MM:SS; time is kept when only a date is given; future dates are refused for historical dates, allowed for dateResponseDue and dateDue; logged in the activity log without the reviewer name). Manager-only.',
+                'Correct review assignment dates (assigned, notified, confirmed, completed, considered, acknowledged, reminded, rated, cancelled, response due, review due) without emailing the reviewer (YYYY-MM-DD or YYYY-MM-DD HH:MM:SS; time is kept when only a date is given; future dates are refused for historical dates, allowed for dateResponseDue and dateDue). Automatically aligns matching Activity Log, Email Log, and review comment timestamps unless syncLogs=false, and optionally skips writing a "dates changed" entry in event_log (logEvent=false; MCP Audit Log still records every call). Manager-only.',
                 'review',
                 ['properties' => [
                     'submissionId' => $submissionId,
@@ -230,6 +230,8 @@ class ReviewTools
                     'dateCancelled' => ['type' => 'string', 'description' => 'When the review was cancelled (must already be set). No future dates.'],
                     'dateResponseDue' => ['type' => 'string', 'description' => 'Response due date. Future dates allowed.'],
                     'dateDue' => ['type' => 'string', 'description' => 'Review due date. Future dates allowed.'],
+                    'syncLogs' => ['type' => 'boolean', 'description' => 'Automatically align matching Activity Log (event_log), Email Log (email_log), and review comment timestamps. Default true.'],
+                    'logEvent' => ['type' => 'boolean', 'description' => 'Record a "dates changed" entry in the submission Activity Log (event_log). Pass false for clean historical/back-issue migration; MCP Audit Log still records every call. Default true.'],
                 ], 'required' => ['submissionId', 'reviewAssignmentId']],
                 ToolRegistry::MANAGERS,
                 self::updateReviewDates(...),
@@ -777,11 +779,21 @@ class ReviewTools
             throw ToolError::invalid('nothing_to_change', 'Pass at least one review date field to change.');
         }
 
+        $syncLogs = $ctx->boolArg('syncLogs', true);
+        $logEvent = $ctx->boolArg('logEvent', true);
+        $syncPlan = $syncLogs
+            ? DateHelper::planReviewSync($submission->getId(), $assignment, $changes)
+            : DateHelper::emptySyncPlan();
+        $syncedSummary = DateHelper::syncSummary($syncPlan);
+
         $plan = [
             'submissionId' => $submission->getId(),
             'reviewAssignmentId' => $assignment->getId(),
             'round' => (int) $assignment->getRound(),
             'changes' => $changes,
+            'syncLogs' => $syncLogs,
+            'logEvent' => $logEvent,
+            'synced' => $syncedSummary,
         ];
         if (!$ctx->confirmed()) {
             return $ctx->preview("Change dates on review assignment #{$assignment->getId()} (round {$assignment->getRound()}) of submission {$submission->getId()}. No email is sent.", $plan);
@@ -789,13 +801,16 @@ class ReviewTools
 
         Repo::reviewAssignment()->edit($assignment, $editParams);
 
-        // Omit reviewer name from the activity log entry to preserve blind review.
-        DateHelper::logChange(
-            $ctx,
-            $submission->getId(),
-            PKPSubmissionEventLogEntry::SUBMISSION_LOG_REVIEW_SET_DUE_DATE,
-            "Review assignment #{$assignment->getId()} (round {$assignment->getRound()}) dates changed: " . DateHelper::formatChanges($changes) . '.',
-        );
+        $synced = $syncLogs ? DateHelper::applySync($submission->getId(), $syncPlan) : $syncedSummary;
+        if ($logEvent) {
+            // Omit reviewer name from the activity log entry to preserve blind review.
+            DateHelper::logChange(
+                $ctx,
+                $submission->getId(),
+                PKPSubmissionEventLogEntry::SUBMISSION_LOG_REVIEW_SET_DUE_DATE,
+                "Review assignment #{$assignment->getId()} (round {$assignment->getRound()}) dates changed: " . DateHelper::formatChanges($changes) . '.',
+            );
+        }
 
         $updated = Repo::reviewAssignment()->get($assignment->getId());
         return [
@@ -803,6 +818,7 @@ class ReviewTools
             'submissionId' => $submission->getId(),
             'reviewAssignmentId' => $assignment->getId(),
             'changes' => $changes,
+            'synced' => $synced,
             'assignment' => self::assignmentSummary($updated),
         ];
     }

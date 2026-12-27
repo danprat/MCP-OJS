@@ -1,6 +1,6 @@
 ---
 name: kelola-jurnal-ojs
-description: Mengelola jurnal ilmiah di Open Journal Systems (OJS) dari awal sampai akhir lewat server MCP OJS (tools seperti get_my_tasks, record_decision, assign_reviewer, publish_issue). Mencakup cek tugas harian, seleksi naskah masuk, mencari reviewer (di jurnal maupun lewat OpenAlex/Crossref), mengundang dan mengingatkannya, merangkum ulasan, keputusan editor, revisi, penyuntingan, galley, menerbitkan edisi, DOI, akun author/reviewer/editor, dan statistik. Gunakan skill ini setiap kali pengguna membicarakan jurnal OJS mereka, misalnya "cek jurnal saya", "ada naskah apa yang nunggu", "cari reviewer untuk naskah 12", "ulasannya sudah masuk, putuskan", "terbitkan edisi baru", "buat akun reviewer", "submission", "desk reject", atau "editorial workflow", walaupun mereka tidak menyebut OJS, MCP, atau nama tool-nya.
+description: Mengelola jurnal ilmiah di Open Journal Systems (OJS) dari awal sampai akhir lewat server MCP OJS (tools seperti get_my_tasks, record_decision, assign_reviewer, publish_issue). Mencakup cek tugas harian, seleksi naskah masuk, mencari reviewer (di jurnal maupun lewat OpenAlex/Crossref), mengundang dan mengingatkannya, merangkum ulasan, keputusan editor, revisi, penyuntingan, galley, menerbitkan edisi, DOI, akun author/reviewer/editor, statistik, serta mengoreksi tanggal alur naskah dan log aktivitas/email. Gunakan skill ini setiap kali pengguna membicarakan jurnal OJS mereka, misalnya "cek jurnal saya", "ada naskah apa yang nunggu", "cari reviewer untuk naskah 12", "ulasannya sudah masuk, putuskan", "terbitkan edisi baru", "buat akun reviewer", "ubah tanggal submit", "betulkan tanggal revisi", "rapikan tanggal log", "submission", "desk reject", atau "editorial workflow", walaupun mereka tidak menyebut OJS, MCP, atau nama tool-nya.
 compatibility: Membutuhkan server MCP OJS (plugin mcpOjs untuk OJS 3.5) yang sudah terhubung. Skrip pengirim berkas membutuhkan Python 3 dan shell.
 ---
 
@@ -22,7 +22,8 @@ Pengguna skill ini adalah pengelola jurnal. Sebelum meminta sesuatu, mereka suda
 
 | Permintaan | Sikap |
 |---|---|
-| Mengirim naskah atau revisi, memasukkan ulasan, menerima tugas review, menugaskan editor, mengingatkan, memperpanjang tenggat, membuat akun, mengambil keputusan, menerbitkan, mendaftarkan DOI | Langsung kerjakan |
+| Mengirim naskah atau revisi, memasukkan ulasan, menerima tugas review, menugaskan editor, mengingatkan, memperpanjang tenggat, membuat akun, mengambil keputusan, menerbitkan, mendaftarkan DOI, mengoreksi tanggal naskah, keputusan, revisi, review, dan log (jika tanggalnya jelas) | Langsung kerjakan |
+| Backdate ketika **hanya tanggal terbit** yang diberikan (tanggal tahap antara diperkirakan) | Tampilkan tabel usulan jadwal mundur dulu, tunggu jawaban pengguna, baru jalankan |
 | Menugaskan reviewer yang **disebut pengguna** ("tugaskan Andi") | Langsung kerjakan |
 | Reviewer yang **sudah menyatakan mau** ("Bu Lina udah oke lewat WA") | `assign_reviewer`, lalu langsung `reviewer_respond_request` (`actAs`, `decision: "accept"`), supaya ia tidak diminta menjawab lagi |
 | **Mengundang orang yang belum setuju**: reviewer yang Anda carikan sendiri, atau `invite_user` untuk orang yang namanya Anda usulkan | Ajukan nama dan alasannya, tunggu jawaban pengguna, baru kirim |
@@ -71,10 +72,11 @@ kirim → tugaskan editor → seleksi awal → review (1..n putaran) → penyunt
 | copyediting | Naskah bersih | `upload_submission_file`, `create_discussion` |
 | production | Galley dan metadata lengkap | `create_galley`, `update_publication_metadata`, `publish_publication` |
 | terbit | Edisi tampil, DOI terdaftar | `publish_issue`, `assign_dois`, `deposit_dois` |
+| koreksi tanggal & log | Rapikan tanggal alur naskah dan riwayat log (khusus manager/admin) | `update_submission_dates`, `update_decision_date`, `update_submission_file_dates`, `update_review_dates`, `update_event_log_date`, `update_email_log_date` |
 
 Baca berkas berikut sesuai kebutuhan, bukan semuanya sekaligus:
 
-- `references/siklus-naskah.md`: langkah rinci tiap tahap, pilihan keputusan, dan jebakannya. **Baca sebelum mengundang reviewer, mengambil keputusan, atau menerbitkan.**
+- `references/siklus-naskah.md`: langkah rinci tiap tahap, pilihan keputusan, koreksi tanggal & log, dan jebakannya. **Baca sebelum mengundang reviewer, mengambil keputusan, menerbitkan, atau mengoreksi tanggal/log.**
 - `references/peran-dan-akun.md`: bertindak sebagai author/reviewer (Login As), membuat atau mengundang akun.
 - `references/calon-reviewer-luar.md`: mencari calon reviewer baru lewat OpenAlex atau Crossref kalau yang terdaftar tidak cukup.
 - `references/pengaturan-dan-masalah.md`: DOI, biaya, pengaturan jurnal, statistik, dan arti kode error.
@@ -107,4 +109,4 @@ Untuk cek harian, urutkan menurut dampaknya, bukan menurut urutan tools:
 
 Akhiri dengan satu tindakan yang paling Anda sarankan, dan kerjakan begitu pengguna bilang ya. Kalau `count` lebih besar dari jumlah item yang ditampilkan, sebut jumlah sebenarnya. Kalau tidak ada yang perlu dikerjakan, cukup katakan begitu.
 
-Setelah mengubah sesuatu, baca kembali keadaannya (`get_submission_workflow`, `get_issue`, atau `list_reviews`) sebelum bilang selesai, lalu sebut apa yang berubah, siapa yang dikirimi email, dan apa langkah berikutnya.
+Setelah mengubah sesuatu, baca kembali keadaannya (`get_submission_workflow`, `get_issue`, `list_reviews`, atau `get_submission_history`) sebelum bilang selesai, lalu sebut apa yang berubah, siapa yang dikirimi email, dan apa langkah berikutnya.

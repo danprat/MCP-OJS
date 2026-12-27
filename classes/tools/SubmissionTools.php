@@ -116,12 +116,14 @@ class SubmissionTools
             new ToolDefinition(
                 'update_submission_dates',
                 'Change submission dates',
-                'Correct the submission date (dateSubmitted) and/or last activity date (dateLastActivity) of a submission (YYYY-MM-DD or YYYY-MM-DD HH:MM:SS; time is kept when only a date is given; future dates are refused; logged in the activity log). Manager-only.',
+                'Correct the submission date (dateSubmitted) and/or last activity date (dateLastActivity) of a submission (YYYY-MM-DD or YYYY-MM-DD HH:MM:SS; time is kept when only a date is given; future dates are refused). Automatically aligns matching Activity Log and Email Log entries unless syncLogs=false, and optionally skips writing a "dates changed" entry in event_log (logEvent=false; MCP Audit Log still records every call). Manager-only.',
                 'submissions',
                 ['properties' => [
                     'submissionId' => $submissionId,
                     'dateSubmitted' => ['type' => 'string', 'description' => 'YYYY-MM-DD or YYYY-MM-DD HH:MM:SS; time is kept when only a date is given. Refused for unsubmitted drafts and future dates.'],
                     'dateLastActivity' => ['type' => 'string', 'description' => 'YYYY-MM-DD or YYYY-MM-DD HH:MM:SS; time is kept when only a date is given. Refused for future dates.'],
+                    'syncLogs' => ['type' => 'boolean', 'description' => 'Automatically align matching Activity Log (event_log), Email Log (email_log), and review comment timestamps. Default true.'],
+                    'logEvent' => ['type' => 'boolean', 'description' => 'Record a "dates changed" entry in the submission Activity Log (event_log). Pass false for clean historical/back-issue migration; MCP Audit Log still records every call. Default true.'],
                 ], 'required' => ['submissionId']],
                 ToolRegistry::MANAGERS,
                 self::updateDates(...),
@@ -138,7 +140,7 @@ class SubmissionTools
                     'offset' => ['type' => 'integer', 'minimum' => 0],
                     'count' => ['type' => 'integer', 'minimum' => 1, 'maximum' => self::MAX_COUNT],
                 ], 'required' => ['submissionId']],
-                ToolRegistry::EDITORS,
+                ToolRegistry::DECIDERS,
                 self::getHistory(...),
             ),
             new ToolDefinition(
@@ -444,7 +446,20 @@ class SubmissionTools
             $dbUpdate['date_last_activity'] = $after;
         }
 
-        $plan = ['submissionId' => $submission->getId(), 'changes' => $changes];
+        $syncLogs = $ctx->boolArg('syncLogs', true);
+        $logEvent = $ctx->boolArg('logEvent', true);
+        $syncPlan = ($syncLogs && $hasSubmitted)
+            ? DateHelper::planSubmissionSync($submission->getId(), $dbUpdate['date_submitted'])
+            : DateHelper::emptySyncPlan();
+        $syncedSummary = DateHelper::syncSummary($syncPlan);
+
+        $plan = [
+            'submissionId' => $submission->getId(),
+            'changes' => $changes,
+            'syncLogs' => $syncLogs,
+            'logEvent' => $logEvent,
+            'synced' => $syncedSummary,
+        ];
         if (!$ctx->confirmed()) {
             return $ctx->preview('Change ' . implode(', ', array_keys($changes)) . " of submission {$submission->getId()}.", $plan);
         }
@@ -454,12 +469,15 @@ class SubmissionTools
             ->where('submission_id', $submission->getId())
             ->update($dbUpdate + ['last_modified' => Core::getCurrentDate()]);
 
-        DateHelper::logChange(
-            $ctx,
-            $submission->getId(),
-            PKPSubmissionEventLogEntry::SUBMISSION_LOG_METADATA_UPDATE,
-            'Submission dates changed: ' . DateHelper::formatChanges($changes) . '.',
-        );
+        $synced = $syncLogs ? DateHelper::applySync($submission->getId(), $syncPlan) : $syncedSummary;
+        if ($logEvent) {
+            DateHelper::logChange(
+                $ctx,
+                $submission->getId(),
+                PKPSubmissionEventLogEntry::SUBMISSION_LOG_METADATA_UPDATE,
+                'Submission dates changed: ' . DateHelper::formatChanges($changes) . '.',
+            );
+        }
 
         $updated = Repo::submission()->get($submission->getId());
         return [
@@ -468,6 +486,7 @@ class SubmissionTools
             'dateSubmitted' => $updated->getData('dateSubmitted'),
             'dateLastActivity' => $updated->getData('dateLastActivity'),
             'changes' => $changes,
+            'synced' => $synced,
         ];
     }
 

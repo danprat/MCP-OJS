@@ -39,12 +39,16 @@ class AuditLog
     /** Option names whose values may go into the details of an entry (identifiers and options). */
     public const DETAIL_KEYS = [
         'journal', 'submissionId', 'publicationId', 'reviewRoundId', 'reviewAssignmentId', 'reviewerId',
-        'userId', 'userGroupId', 'stageId', 'stageAssignmentId', 'decision', 'issueId', 'fileId', 'genreId',
-        'fileStage', 'galleyId', 'discussionId', 'contributorId', 'status', 'reviewMethod', 'recommendOnly',
+        'userId', 'userGroupId', 'stageId', 'stageAssignmentId', 'decision', 'decisionId', 'issueId', 'fileId', 'genreId',
+        'fileStage', 'galleyId', 'discussionId', 'contributorId', 'logId', 'status', 'reviewMethod', 'recommendOnly',
         'canChangeMetadata', 'sendEmail', 'emailTemplate', 'confirm', 'offset', 'count', 'locale',
         'responseDueDate', 'reviewDueDate', 'fields', 'reviewRoundStatus', 'dateFrom', 'dateTo', 'orderBy',
         'actAs', 'targetUserId', 'durationMinutes', 'recommendation', 'saveDraft', 'sourceSubmissionFileId',
         'viewable', 'submit', 'sectionId',
+        'dateSubmitted', 'dateLastActivity', 'dateDecided', 'date', 'createdAt', 'updatedAt',
+        'dateLogged', 'dateSent', 'dateAssigned', 'dateNotified', 'dateConfirmed', 'dateCompleted',
+        'dateConsidered', 'dateAcknowledged', 'dateReminded', 'dateRated', 'dateCancelled',
+        'dateResponseDue', 'dateDue', 'syncLogs', 'logEvent', 'includeEmails',
     ];
 
     /**

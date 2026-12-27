@@ -52,5 +52,6 @@ Error berisi `error` dan `message`; pesannya biasanya sudah menyebut perbaikanny
 | `future_date` | Tanggal riwayat tidak boleh di masa depan (masa depan hanya boleh untuk `dateResponseDue` dan `dateDue`) |
 | `invalid_date_order` | `createdAt` tidak boleh lebih baru daripada `updatedAt` |
 | `date_not_set` | Tanggal riwayat review tersebut belum terisi; selesaikan langkah alurnya dulu sebelum mengoreksi |
+| `not_submitted` | Naskah masih berstatus draf sehingga `dateSubmitted` belum bisa diubah; kirimkan naskah lebih dulu |
 
 Kalau panggilan yang mengubah data terputus tanpa jawaban, baca keadaannya dulu sebelum mengulang. Email bisa saja sudah terkirim.

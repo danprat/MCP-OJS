@@ -178,7 +178,7 @@ class FileTools
             new ToolDefinition(
                 'update_submission_file_dates',
                 'Change submission file dates',
-                'Correct the upload/modification dates (createdAt, updatedAt) of a submission file, such as an initial manuscript or revision file (fileId from list_submission_files; YYYY-MM-DD or YYYY-MM-DD HH:MM:SS; time is kept when only a date is given; future dates are refused; logged in the activity log). Manager-only.',
+                'Correct the upload/modification dates (createdAt, updatedAt) of a submission file, such as an initial manuscript or revision file (fileId from list_submission_files; YYYY-MM-DD or YYYY-MM-DD HH:MM:SS; time is kept when only a date is given; future dates are refused). Automatically aligns matching Activity Log and revision Email Log entries unless syncLogs=false, and optionally skips writing a "dates changed" entry in event_log (logEvent=false; MCP Audit Log still records every call). Manager-only.',
                 'files',
                 ['properties' => [
                     'submissionId' => $submissionId,
@@ -186,6 +186,8 @@ class FileTools
                     'date' => ['type' => 'string', 'description' => 'Shorthand that sets both createdAt and updatedAt (overridden by createdAt/updatedAt when also given).'],
                     'createdAt' => ['type' => 'string', 'description' => 'YYYY-MM-DD or YYYY-MM-DD HH:MM:SS; time is kept when only a date is given; future dates are refused.'],
                     'updatedAt' => ['type' => 'string', 'description' => 'YYYY-MM-DD or YYYY-MM-DD HH:MM:SS; time is kept when only a date is given; future dates are refused.'],
+                    'syncLogs' => ['type' => 'boolean', 'description' => 'Automatically align matching Activity Log (event_log), Email Log (email_log), and review comment timestamps. Default true.'],
+                    'logEvent' => ['type' => 'boolean', 'description' => 'Record a "dates changed" entry in the submission Activity Log (event_log). Pass false for clean historical/back-issue migration; MCP Audit Log still records every call. Default true.'],
                 ], 'required' => ['submissionId', 'fileId']],
                 ToolRegistry::MANAGERS,
                 self::updateFileDates(...),
@@ -647,6 +649,21 @@ class FileTools
             $dbUpdate['updated_at'] = $afterUpdated;
         }
 
+        $syncLogs = $ctx->boolArg('syncLogs', true);
+        $logEvent = $ctx->boolArg('logEvent', true);
+        $syncPlan = $syncLogs
+            ? DateHelper::planFileSync(
+                $submission->getId(),
+                $file->getId(),
+                (int) $file->getData('fileStage'),
+                $beforeCreated,
+                $beforeUpdated,
+                $afterCreated,
+                $afterUpdated,
+            )
+            : DateHelper::emptySyncPlan();
+        $syncedSummary = DateHelper::syncSummary($syncPlan);
+
         $fileStage = self::fileStageName((int) $file->getData('fileStage'));
         $plan = [
             'submissionId' => $submission->getId(),
@@ -654,6 +671,9 @@ class FileTools
             'name' => $file->getLocalizedData('name'),
             'fileStage' => $fileStage,
             'changes' => $changes,
+            'syncLogs' => $syncLogs,
+            'logEvent' => $logEvent,
+            'synced' => $syncedSummary,
         ];
         if (!$ctx->confirmed()) {
             return $ctx->preview("Change dates of file #{$file->getId()} ({$fileStage}) on submission {$submission->getId()}.", $plan);
@@ -665,17 +685,21 @@ class FileTools
             ->where('submission_id', $submission->getId())
             ->update($dbUpdate);
 
-        DateHelper::logChange(
-            $ctx,
-            $submission->getId(),
-            PKPSubmissionEventLogEntry::SUBMISSION_LOG_METADATA_UPDATE,
-            "Submission file #{$file->getId()} ({$fileStage}) dates changed: " . DateHelper::formatChanges($changes) . '.',
-        );
+        $synced = $syncLogs ? DateHelper::applySync($submission->getId(), $syncPlan) : $syncedSummary;
+        if ($logEvent) {
+            DateHelper::logChange(
+                $ctx,
+                $submission->getId(),
+                PKPSubmissionEventLogEntry::SUBMISSION_LOG_METADATA_UPDATE,
+                "Submission file #{$file->getId()} ({$fileStage}) dates changed: " . DateHelper::formatChanges($changes) . '.',
+            );
+        }
 
         $updated = Repo::submissionFile()->get($file->getId());
         return ['applied' => true] + $plan + [
             'createdAt' => $updated->getData('createdAt'),
             'updatedAt' => $updated->getData('updatedAt'),
+            'synced' => $synced,
         ];
     }
 }
