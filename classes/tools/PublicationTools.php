@@ -264,7 +264,7 @@ class PublicationTools
             return $ctx->preview('Change ' . implode(', ', array_keys($changes)) . " of submission {$submission->getId()} (version {$publication->getData('version')}).", ['publicationId' => $publication->getId(), 'changes' => $changes] + self::publishedWarning($publication));
         }
         Repo::publication()->edit($publication, $params);
-        event(new MetadataChanged($submission));
+        self::metadataChanged($submission, $publication);
         return ['applied' => true, 'publicationId' => $publication->getId(), 'changed' => array_keys($changes)];
     }
 
