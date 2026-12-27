@@ -142,6 +142,8 @@ class JournalTools
             'contact' => array_filter(['name' => $context->getData('contactName'), 'email' => $context->getData('contactEmail')]),
             'primaryLocale' => $context->getPrimaryLocale(),
             'submissionLocales' => $context->getSupportedSubmissionLocales(),
+            'submissionMetadataLocales' => $context->getSupportedSubmissionMetadataLocales(),
+            'defaultSubmissionLocale' => $context->getSupportedDefaultSubmissionLocale(),
             'formLocales' => $context->getSupportedFormLocales(),
             'mcpEndpoint' => $request->getDispatcher()->url($request, PKPApplication::ROUTE_API, $context->getPath(), McpController::HANDLER_PATH),
             'review' => [

@@ -76,7 +76,7 @@ Buka dulu PDF final dan cocokkan judul, penulis, dan jumlah halamannya dengan na
 Setelah itu urutannya penting, karena versi yang sudah terbit tidak bisa diubah:
 
 1. **Tahap**: naskah harus di produksi (`send_to_production` kalau masih di penyuntingan).
-2. **Metadata** dengan `update_publication_metadata`: halaman, referensi (`citationsRaw`, satu per baris), abstrak dan kata kunci di semua bahasa jurnal, lisensi. Periksa nama dan urutan penulis. Isi yang kosong boleh diambil dari PDF, tetapi judul, abstrak, atau penulis yang berbeda dari PDF dibiarkan seperti yang diserahkan dan dilaporkan, karena mana yang benar hanya penulis yang tahu.
+2. **Metadata** dengan `update_publication_metadata`: halaman, referensi (`citationsRaw`, satu per baris), abstrak dan kata kunci di semua bahasa jurnal, lisensi. Periksa nama, urutan, dan afiliasi penulis; afiliasi yang kosong diisi dengan `update_contributor`. Isi yang kosong boleh diambil dari PDF, tetapi judul, abstrak, atau penulis yang berbeda dari PDF dibiarkan seperti yang diserahkan dan dilaporkan, karena mana yang benar hanya penulis yang tahu.
 3. **Galley** dengan `create_galley` (`label: "PDF"`). Artikel tanpa galley tetap bisa terbit, tetapi pembaca tidak punya apa pun untuk dibuka.
 4. **Edisi**: cari dengan `list_issues` (`published: false`) sebelum `create_issue`, supaya tidak ada edisi ganda.
 5. **DOI**: `assign_dois` kalau jurnal memakainya.

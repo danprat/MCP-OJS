@@ -112,12 +112,25 @@ check('and none of these created a submission', last() == before, (before, last(
 
 # The country of a contributor is what was given, never a guess
 account = next(u['userId'] for u in do('search_users', search='author@example.org')['items'] if u['email'] == 'author@example.org')
-do('update_user', userId=account, country='BR')
+do('update_user', userId=account, country='BR', affiliation={'en': 'University of the account'})
 sid = do('author_create_submission', 'author', submit=True, contributors=[
     {'givenName': 'Augusto', 'email': 'Author@example.org'},
-    {'givenName': 'Ani', 'email': 'ani@example.org'}, {'givenName': 'Budi', 'email': 'budi@example.org', 'country': 'id'}], **article)['submissionId']
+    {'givenName': 'Ani', 'email': 'ani@example.org'}, {'givenName': 'Budi', 'email': 'budi@example.org', 'country': 'id', 'affiliations': [{'en': 'Universitas Satu'}, 'Universitas Dua']}], **article)['submissionId']
 countries = {a['fullName']: a.get('country') for a in do('get_submission', submissionId=sid)['publication']['authors']}
 check('no country is made up; the one of the submitter comes from the account', countries == {'Augusto': 'BR', 'Ani': None, 'Budi': 'ID'}, countries)
+people = lambda: {a['fullName']: a for a in do('get_submission', submissionId=sid)['publication']['authors']}
+names = lambda: {n: a.get('affiliation') for n, a in people().items()}
+check('affiliations are kept; the one of the submitter comes from the account', names() == {'Augusto': 'University of the account', 'Ani': None, 'Budi': 'Universitas Satu; Universitas Dua'}, names())
+ani = {'submissionId': sid, 'contributorId': people()['Ani']['contributorId']}
+r = rpc(C, 'tools/call', {'name': 'update_contributor', 'arguments': {'journal': J, 'affiliations': [{'en': 'Universitas Tiga'}], **ani}})['structuredContent']
+check('the preview shows the affiliation and changes nothing', r.get('preview') is True and r['plan']['changes']['affiliations'] == {'before': [], 'after': ['Universitas Tiga']} and names()['Ani'] is None, r)
+do('update_contributor', affiliations=[{'en': 'Universitas Tiga'}], **ani)
+do('update_contributor', country='ID', **ani)
+check('an affiliation can be added later and stays when something else changes', names()['Ani'] == 'Universitas Tiga', names())
+do('update_contributor', affiliations=[], **ani)
+check('and removed', names()['Ani'] is None, names())
+r = rpc(T, 'tools/call', {'name': 'update_contributor', 'arguments': {'journal': J, 'affiliations': 'Universitas Tiga', **ani}})
+check('a text instead of a list is refused', r['isError'] and r['structuredContent'].get('error') == 'invalid_argument', r['structuredContent'])
 
 sid = do('author_create_submission', 'author', submit=True, **article)['submissionId']
 found = has('a submission without editor waits for the manager', None, 'submissions_without_editor')
@@ -189,6 +202,40 @@ only = setup('credential', 'manager', 'CI tasks only', J, 'get_my_tasks')['token
 r = rpc(only, 'tools/call', {'name': 'get_my_tasks', 'arguments': {}})
 check('a credential without the other tools gets no suggestion', not r['isError'] and all(g['nextTools'] == [] for g in r['structuredContent']['tasks']), r)
 check('the instructions tell to start with it', 'get_my_tasks' in rpc(only, 'initialize', {})['instructions'])
+
+# Languages of submissions
+# With credentials of its own: each one has 120 calls a minute.
+T = setup('credential', 'manager', 'CI languages', J, 'all', 'noconfirm', 'impersonate')['token']
+C = setup('credential', 'manager', 'CI languages confirm', J, 'all', 'impersonate')['token']
+before = {k: do('get_journal')[k] for k in ('submissionLocales', 'submissionMetadataLocales', 'defaultSubmissionLocale')}
+locales = lambda: {k: do('get_journal')[k] for k in before}
+
+
+def languages_refused(error, token=T, **args):
+    r = rpc(token, 'tools/call', {'name': 'update_journal_settings', 'arguments': {'journal': J, **args}})
+    check(f'languages are refused: {error}', r['isError'] and r['structuredContent'].get('error') == error and locales() == before, r['structuredContent'])
+
+
+do('update_journal_settings', submissionLocales=['en'], submissionMetadataLocales=['en'], defaultSubmissionLocale='en')
+before = locales()
+languages_refused('invalid_locale', submissionLocales=['en', 'xx_XX'])
+languages_refused('default_locale_left_out', submissionLocales=['id'])
+languages_refused('invalid_argument', submissionLocales=[])
+languages_refused('invalid_argument', submissionLocales='id')
+r = rpc(C, 'tools/call', {'name': 'update_journal_settings', 'arguments': {'journal': J, 'submissionLocales': ['en', 'id']}})['structuredContent']
+check('the preview shows the metadata language that comes along and changes nothing', r.get('preview') is True and locales() == before
+      and r['plan']['changes'].get('submissionMetadataLocales') == {'before': ['en'], 'after': ['en', 'id']}, r)
+do('update_journal_settings', submissionLocales=['en', 'id'], itemsPerPage=25)
+check('Indonesian is open, the default stays', locales() == {'submissionLocales': ['en', 'id'], 'submissionMetadataLocales': ['en', 'id'], 'defaultSubmissionLocale': 'en'}, locales())
+indonesian = {'sectionId': article['sectionId'], 'title': {'id': 'Naskah uji', 'en': 'Test manuscript'}, 'abstract': {'id': '<p>Abstrak.</p>'}, 'files': article['files']}
+sid = do('author_create_submission', 'author', locale='id', submit=True, **indonesian)['submissionId']
+check('an Indonesian manuscript is recorded as such', do('author_get_submission', 'author', submissionId=sid)['locale'] == 'id')
+do('update_journal_settings', defaultSubmissionLocale='id')
+sid = do('author_create_submission', 'author', submit=True, **indonesian)['submissionId']
+check('and is the default once chosen', do('author_get_submission', 'author', submissionId=sid)['locale'] == 'id')
+do('update_journal_settings', submissionLocales=['en'], submissionMetadataLocales=['en'], defaultSubmissionLocale='en')
+check('the languages go back', locales() == before, locales())
+check('without changing the manuscripts there are', do('author_get_submission', 'author', submissionId=sid)['locale'] == 'id')
 
 print(f'\n{passed} passed, {fails} failed')
 sys.exit(1 if fails else 0)

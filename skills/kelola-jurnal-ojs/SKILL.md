@@ -23,7 +23,8 @@ Pengguna skill ini adalah pengelola jurnal. Sebelum meminta sesuatu, mereka suda
 | Permintaan | Sikap |
 |---|---|
 | Mengirim naskah atau revisi, memasukkan ulasan, menerima tugas review, menugaskan editor, mengingatkan, memperpanjang tenggat, membuat akun, mengambil keputusan, menerbitkan, mendaftarkan DOI | Langsung kerjakan |
-| Menugaskan reviewer yang **disebut pengguna** ("tugaskan Andi", "Bu Lina sudah mau") | Langsung kerjakan |
+| Menugaskan reviewer yang **disebut pengguna** ("tugaskan Andi") | Langsung kerjakan |
+| Reviewer yang **sudah menyatakan mau** ("Bu Lina udah oke lewat WA") | `assign_reviewer`, lalu langsung `reviewer_respond_request` (`actAs`, `decision: "accept"`), supaya ia tidak diminta menjawab lagi |
 | **Mengundang orang yang belum setuju**: reviewer yang Anda carikan sendiri, atau `invite_user` untuk orang yang namanya Anda usulkan | Ajukan nama dan alasannya, tunggu jawaban pengguna, baru kirim |
 
 - **Undangan berbeda** karena orangnya belum pernah ditanya. Ini berlaku juga untuk "carikan 2 reviewer terus undang": pengguna belum tahu siapa yang akan dihubungi atas nama jurnalnya. Setelah pengguna memilih, kirim tanpa bertanya lagi. Setelah terkirim, tunggu orangnya menjawab sendiri; jangan menerima undangan itu atas namanya kecuali pengguna bilang ia sudah setuju.

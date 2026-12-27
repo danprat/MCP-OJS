@@ -9,7 +9,7 @@
 
 <p>
   <a href="https://pkp.sfu.ca/ojs/"><img src="https://img.shields.io/badge/OJS-3.5.0.6%2B-brightgreen" alt="OJS 3.5.0.6+" /></a>
-  <a href="version.xml"><img src="https://img.shields.io/badge/version-5.4.2.0-blue" alt="Version 5.4.2.0" /></a>
+  <a href="version.xml"><img src="https://img.shields.io/badge/version-5.4.2.1-blue" alt="Version 5.4.2.1" /></a>
   <a href="#tool-reference"><img src="https://img.shields.io/badge/tools-127%20(82%20core%20%2B%2045%20bridges)-blueviolet" alt="127 Tools (82 core + 45 bridges)" /></a>
   <a href="https://modelcontextprotocol.io"><img src="https://img.shields.io/badge/MCP-2025--11--25-purple" alt="MCP 2025-11-25" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-lightgrey" alt="License GPL-3.0" /></a>
@@ -52,7 +52,7 @@ MCP OJS embeds a stateless Streamable HTTP MCP server right inside OJS 3.5 — n
 
 | Application | Branch | Plugin Release | Tested On |
 | :--- | :--- | :--- | :--- |
-| OJS 3.5.x | [`stable-3_5_0`](../../tree/stable-3_5_0) *(default)* | `5.4.2.0` | OJS **3.5.0.6** (`pkp-lib 3_5_0-6`), PHP 8.2 / 8.3, MariaDB 11.4 / MySQL / PostgreSQL |
+| OJS 3.5.x | [`stable-3_5_0`](../../tree/stable-3_5_0) *(default)* | `5.4.2.1` | OJS **3.5.0.6** (`pkp-lib 3_5_0-6`), PHP 8.2 / 8.3, MariaDB 11.4 / MySQL / PostgreSQL |
 
 The first number of the version identifies the OJS line (`5.x` = OJS 3.5). OMP and OPS are not supported.
 
@@ -88,7 +88,7 @@ Choose one installation source:
   ```
 - **Package locally from source:**
   ```bash
-  git archive --format=tar.gz --prefix="mcpOjs/" -o mcpOjs-5.4.2.0.tar.gz HEAD
+  git archive --format=tar.gz --prefix="mcpOjs/" -o mcpOjs-5.4.2.1.tar.gz HEAD
   ```
 
 Then install it into OJS:
@@ -430,7 +430,7 @@ Output fields use stable English names (`submissionId`, `stage` as a word, multi
 | discussions | `reply_discussion` | ✎ | Add a message to a discussion; the other participants are notified by email. Replying to a closed discussion reopens it. |
 | discussions | `set_discussion_status` | ✎ | Close or reopen a discussion. |
 | publication | `update_publication_metadata` | ✎ | Change the metadata of an unpublished version (title, abstract, keywords, section, pages, license, references...). A published version cannot be changed: create a new version first. |
-| publication | `update_contributor` | ✎ | Change a contributor (author) of an unpublished version: names, email, country, URL, biography, competing interests, listing in browse. |
+| publication | `update_contributor` | ✎ | Change a contributor (author) of an unpublished version: names, affiliations, email, country, URL, biography, competing interests, listing in browse. |
 | publication | `publish_publication` | ✎⚠ | Publish a version, or schedule it in an unpublished issue. Pass issueId to assign the issue first. OJS checks its publishing requirements (issue, section, required metadata) and reports what is missing. |
 | publication | `unpublish_publication` | ✎⚠ | Take a published or scheduled version off the site (it returns to unpublished). |
 | publication | `create_publication_version` | ✎ | Create a new version of a published submission, to correct its metadata or files. The participants are notified. |
@@ -470,8 +470,8 @@ Output fields use stable English names (`submissionId`, `stage` as a word, multi
 | users | `remove_user_roles` | ✎⚠ | End the membership of a user in user groups of the journal (the history of past roles is kept, as in OJS 3.5). |
 | users | `set_user_status` | ✎⚠ | Disable an account (the person can no longer log in) or enable it again. Only for accounts the bound account may administer. |
 | users | `update_user` | ✎ | Change the profile of an account: names, email, affiliation, country, ORCID URL, phone, biography, review interests. Only for accounts the bound account may administer. |
-| settings | `get_journal_settings` |  | The editable settings of the journal: names and description, about, author and review guidelines, submission checklist, policies (copyright, privacy, open access, competing interests), contact and support, ISSN, publisher, review defaults, license, whether submissions are open. |
-| settings | `update_journal_settings` | ✎ | Change settings of the journal (only the keys given; multilingual texts replace the given locales). Validated by OJS as in the settings forms. |
+| settings | `get_journal_settings` |  | The editable settings of the journal: names and description, about, author and review guidelines, submission checklist, policies (copyright, privacy, open access, competing interests), contact and support, ISSN, publisher, review defaults, license, whether submissions are open, languages of submissions. |
+| settings | `update_journal_settings` | ✎ | Change settings of the journal, also the languages of submissions (only the keys given; multilingual texts replace the given locales). Validated by OJS as in the settings forms. |
 | settings | `create_section` | ✎ | Create a section of the journal. |
 | settings | `update_section` | ✎ | Change a section (sectionId from get_journal): titles, policy, open or closed to submissions, peer review, abstract word limit. |
 | payments | `get_payment_settings` |  | Whether payments are on, the currency, each fee (publication, article and issue purchase, membership) and the payment method plugin configured. |
