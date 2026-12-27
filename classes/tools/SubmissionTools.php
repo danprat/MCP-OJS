@@ -201,6 +201,44 @@ class SubmissionTools
                 write: true,
                 destructive: true,
             ),
+            new ToolDefinition(
+                'create_event_log',
+                'Create activity log entry',
+                'Create an activity log entry (event_log) on a submission (for example, to record an offline editorial action or restore missing history during migration). Does not change the submission dateLastActivity. dateLogged defaults to now (YYYY-MM-DD or YYYY-MM-DD HH:MM:SS; future dates are refused). Recorded in MCP audit log only, without the text of the entry. Manager-only.',
+                'submissions',
+                ['properties' => [
+                    'submissionId' => $submissionId,
+                    'message' => ['type' => 'string', 'description' => 'Literal activity log message (stored as already translated).'],
+                    'dateLogged' => ['type' => 'string', 'description' => 'YYYY-MM-DD or YYYY-MM-DD HH:MM:SS; defaults to now. Future dates are refused.'],
+                    'userId' => ['type' => 'integer', 'description' => 'User ID who initiated the event; defaults to the acting account.'],
+                    'eventType' => ['type' => 'integer', 'minimum' => 0, 'description' => 'OJS event type code (e.g. PKPSubmissionEventLogEntry constant). Defaults to SUBMISSION_LOG_NOTE_POSTED (16777216 / 0x01000000).'],
+                ], 'required' => ['submissionId', 'message']],
+                ToolRegistry::MANAGERS,
+                self::createEventLog(...),
+                write: true,
+            ),
+            new ToolDefinition(
+                'create_email_log',
+                'Create email log entry',
+                'Record a sent email log entry (email_log, plus email_log_users when recipientUserIds are given) on a submission. Does NOT send an actual email — only records a historical or offline message in the submission email log. OJS shows authors their decision letters, and editors the decline message of a reviewer, from this log when a matching eventType is used (see warning in the result). dateSent defaults to now (YYYY-MM-DD or YYYY-MM-DD HH:MM:SS; future dates are refused). Recorded in MCP audit log only, without the email text or addresses. Manager-only.',
+                'submissions',
+                ['properties' => [
+                    'submissionId' => $submissionId,
+                    'subject' => ['type' => 'string', 'description' => 'Email subject line (stored up to 255 characters).'],
+                    'body' => ['type' => 'string', 'description' => 'Email body (plain text or HTML).'],
+                    'recipients' => ['type' => 'string', 'description' => 'Formatted recipient list (e.g. "Author Name <author@example.org>" or email address).'],
+                    'from' => ['type' => 'string', 'description' => 'Sender address (from_address); defaults to the sender user\'s formatted email, falling back to the journal contactEmail.'],
+                    'cc' => ['type' => 'string', 'description' => 'Optional CC recipients (cc_recipients).'],
+                    'bcc' => ['type' => 'string', 'description' => 'Optional BCC recipients (bcc_recipients).'],
+                    'senderId' => ['type' => 'integer', 'description' => 'Sender user ID (sender_id); defaults to the acting account.'],
+                    'recipientUserIds' => ['type' => 'array', 'items' => ['type' => 'integer'], 'description' => 'Optional recipient user IDs to link in email_log_users.'],
+                    'dateSent' => ['type' => 'string', 'description' => 'YYYY-MM-DD or YYYY-MM-DD HH:MM:SS; defaults to now. Future dates are refused.'],
+                    'eventType' => ['type' => 'integer', 'minimum' => 0, 'description' => 'Optional OJS SubmissionEmailLogEventType code (e.g. 0x30000001 for EDITOR_NOTIFY_AUTHOR).'],
+                ], 'required' => ['submissionId', 'subject', 'body', 'recipients']],
+                ToolRegistry::MANAGERS,
+                self::createEmailLog(...),
+                write: true,
+            ),
         ];
     }
 
@@ -715,5 +753,255 @@ class SubmissionTools
         $entry->delete();
 
         return ['applied' => true, 'deleted' => true] + $plan;
+    }
+
+    public static function createEventLog(ToolContext $ctx, array $args): array
+    {
+        $submission = $ctx->submission();
+        $message = trim($ctx->requireString('message'));
+        $dateLogged = (array_key_exists('dateLogged', $args) && $args['dateLogged'] !== null)
+            ? DateHelper::normalize($args['dateLogged'], 'dateLogged', allowFuture: false)
+            : Core::getCurrentDate();
+
+        $userId = $ctx->intArg('userId');
+        if ($userId !== null) {
+            $user = $userId > 0 ? Repo::user()->get($userId, true) : null;
+            if (!$user) {
+                throw ToolError::notFound('User');
+            }
+        } else {
+            $user = $ctx->session->user;
+            $userId = (int) $user->getId();
+        }
+
+        $eventType = $ctx->intArg('eventType', PKPSubmissionEventLogEntry::SUBMISSION_LOG_NOTE_POSTED);
+        if ($eventType < 0) {
+            throw ToolError::invalid('invalid_argument', '"eventType" must be a non-negative integer.');
+        }
+
+        $plan = [
+            'submissionId' => $submission->getId(),
+            'dateLogged' => $dateLogged,
+            'userId' => $userId,
+            'user' => $user->getFullName(),
+            'eventType' => $eventType,
+            'message' => $message,
+        ];
+        if (!$ctx->confirmed()) {
+            return $ctx->preview("Create activity log entry on submission {$submission->getId()}.", $plan);
+        }
+
+        $previousLastActivity = DB::table('submissions')
+            ->where('submission_id', $submission->getId())
+            ->value('date_last_activity');
+
+        $logId = Repo::eventLog()->add(Repo::eventLog()->newDataObject([
+            'assocType' => Application::ASSOC_TYPE_SUBMISSION,
+            'assocId' => $submission->getId(),
+            'eventType' => $eventType,
+            'userId' => $userId,
+            'message' => $message,
+            'isTranslated' => true,
+            'dateLogged' => $dateLogged,
+        ]));
+
+        // Repo::eventLog()->add() unconditionally stamps date_last_activity with now();
+        // preserve the submission's prior timestamp so manual/historical log insertion never alters it.
+        if ($previousLastActivity !== null) {
+            DB::table('submissions')
+                ->where('submission_id', $submission->getId())
+                ->update(['date_last_activity' => $previousLastActivity]);
+        }
+
+        return [
+            'applied' => true,
+            'created' => true,
+            'submissionId' => $submission->getId(),
+            'logId' => $logId,
+            'dateLogged' => $dateLogged,
+            'userId' => $userId,
+            'user' => $user->getFullName(),
+            'eventType' => $eventType,
+            'message' => $message,
+        ];
+    }
+
+    public static function createEmailLog(ToolContext $ctx, array $args): array
+    {
+        $submission = $ctx->submission();
+        $subject = trim($ctx->requireString('subject'));
+        $body = trim($ctx->requireString('body'));
+        $recipients = trim($ctx->requireString('recipients'));
+
+        $senderId = $ctx->intArg('senderId');
+        if ($senderId !== null) {
+            $sender = $senderId > 0 ? Repo::user()->get($senderId, true) : null;
+            if (!$sender) {
+                throw ToolError::notFound('User');
+            }
+        } else {
+            $sender = $ctx->session->user;
+            $senderId = (int) $sender->getId();
+        }
+
+        $from = null;
+        if (array_key_exists('from', $args) && $args['from'] !== null) {
+            if (!is_string($args['from'])) {
+                throw ToolError::invalid('invalid_argument', '"from" must be a string.');
+            }
+            $trimmedFrom = trim($args['from']);
+            if ($trimmedFrom !== '') {
+                $from = $trimmedFrom;
+            }
+        }
+        if ($from === null) {
+            $senderEmail = trim((string) $sender->getEmail());
+            $senderName = trim((string) $sender->getFullName());
+            if ($senderEmail !== '') {
+                $from = $senderName !== '' ? "{$senderName} <{$senderEmail}>" : $senderEmail;
+                if (mb_strlen($from) > 255) {
+                    $from = $senderEmail;
+                }
+            } else {
+                $contactEmail = trim((string) $ctx->context()->getData('contactEmail'));
+                $contactName = trim((string) $ctx->context()->getData('contactName'));
+                if ($contactEmail !== '') {
+                    $from = $contactName !== '' ? "{$contactName} <{$contactEmail}>" : $contactEmail;
+                    if (mb_strlen($from) > 255) {
+                        $from = $contactEmail;
+                    }
+                }
+            }
+        }
+        if ($from !== null && mb_strlen($from) > 255) {
+            throw ToolError::invalid('invalid_argument', '"from" must be at most 255 characters.');
+        }
+
+        $cc = null;
+        if (array_key_exists('cc', $args) && $args['cc'] !== null) {
+            if (!is_string($args['cc'])) {
+                throw ToolError::invalid('invalid_argument', '"cc" must be a string.');
+            }
+            $trimmedCc = trim($args['cc']);
+            $cc = $trimmedCc !== '' ? $trimmedCc : null;
+        }
+
+        $bcc = null;
+        if (array_key_exists('bcc', $args) && $args['bcc'] !== null) {
+            if (!is_string($args['bcc'])) {
+                throw ToolError::invalid('invalid_argument', '"bcc" must be a string.');
+            }
+            $trimmedBcc = trim($args['bcc']);
+            $bcc = $trimmedBcc !== '' ? $trimmedBcc : null;
+        }
+
+        $recipientUserIds = [];
+        if (array_key_exists('recipientUserIds', $args) && $args['recipientUserIds'] !== null) {
+            if (!is_array($args['recipientUserIds'])) {
+                throw ToolError::invalid('invalid_argument', '"recipientUserIds" must be an array of user IDs.');
+            }
+            foreach ($args['recipientUserIds'] as $rawRecipientId) {
+                if (!is_int($rawRecipientId) && !(is_string($rawRecipientId) && ctype_digit($rawRecipientId))) {
+                    throw ToolError::invalid('invalid_argument', '"recipientUserIds" must contain integer user IDs.');
+                }
+                $rid = (int) $rawRecipientId;
+                if ($rid <= 0 || !Repo::user()->get($rid, true)) {
+                    throw ToolError::notFound('User');
+                }
+                $recipientUserIds[$rid] = $rid;
+            }
+            $recipientUserIds = array_values($recipientUserIds);
+        }
+
+        $dateSent = (array_key_exists('dateSent', $args) && $args['dateSent'] !== null)
+            ? DateHelper::normalize($args['dateSent'], 'dateSent', allowFuture: false)
+            : Core::getCurrentDate();
+
+        $eventType = $ctx->intArg('eventType');
+        if ($eventType !== null && $eventType < 0) {
+            throw ToolError::invalid('invalid_argument', '"eventType" must be a non-negative integer.');
+        }
+
+        $plan = [
+            'submissionId' => $submission->getId(),
+            'dateSent' => $dateSent,
+            'senderId' => $senderId,
+            'sender' => $sender->getFullName(),
+            'from' => $from,
+            'recipients' => $recipients,
+            'subject' => $subject,
+            'body' => $body,
+            'eventType' => $eventType,
+            'recipientUserIds' => $recipientUserIds,
+            'sendsEmail' => false,
+        ];
+        if ($cc !== null) {
+            $plan['cc'] = $cc;
+        }
+        if ($bcc !== null) {
+            $plan['bcc'] = $bcc;
+        }
+        // The pages of OJS that display a letter from this log.
+        if (in_array($eventType, [
+            SubmissionEmailLogEventType::EDITOR_NOTIFY_AUTHOR->value,
+            SubmissionEmailLogEventType::COPYEDIT_NOTIFY_AUTHOR->value,
+            SubmissionEmailLogEventType::PROOFREAD_NOTIFY_AUTHOR->value,
+        ], true)) {
+            $plan['warning'] = 'With this eventType, OJS shows this entry to the author as a letter on their submission page.';
+        } elseif ($eventType === SubmissionEmailLogEventType::REVIEW_DECLINE->value) {
+            $plan['warning'] = 'With this eventType, OJS shows this entry as a reviewer decline message on the review page.';
+        }
+        if (!$ctx->confirmed()) {
+            return $ctx->preview("Record an email log entry on submission {$submission->getId()} without sending an email.", $plan);
+        }
+
+        $entry = DB::transaction(function () use ($submission, $senderId, $dateSent, $eventType, $from, $recipients, $cc, $bcc, $subject, $body, $recipientUserIds) {
+            $entry = new EmailLogEntry();
+            $entry->assocType = Application::ASSOC_TYPE_SUBMISSION;
+            $entry->assocId = $submission->getId();
+            $entry->senderId = $senderId;
+            $entry->dateSent = $dateSent;
+            $entry->eventType = $eventType;
+            $entry->fromAddress = $from ?? '';
+            $entry->recipients = $recipients;
+            $entry->ccRecipients = $cc;
+            $entry->bccRecipients = $bcc;
+            $entry->subject = $subject;
+            $entry->body = $body;
+            $entry->save();
+
+            foreach ($recipientUserIds as $recipientUserId) {
+                DB::table('email_log_users')->updateOrInsert([
+                    'email_log_id' => (int) $entry->id,
+                    'user_id' => $recipientUserId,
+                ]);
+            }
+            return $entry;
+        });
+
+        $result = [
+            'applied' => true,
+            'created' => true,
+            'submissionId' => $submission->getId(),
+            'logId' => (int) $entry->id,
+            'dateSent' => $dateSent,
+            'senderId' => $senderId,
+            'sender' => $sender->getFullName(),
+            'from' => $from,
+            'recipients' => $recipients,
+            'subject' => $entry->subject,
+            'eventType' => $eventType,
+            'recipientUserIds' => $recipientUserIds,
+        ];
+        if ($cc !== null) {
+            $result['cc'] = $cc;
+        }
+        if ($bcc !== null) {
+            $result['bcc'] = $bcc;
+        }
+        if (isset($plan['warning'])) {
+            $result['warning'] = $plan['warning'];
+        }
+        return $result;
     }
 }

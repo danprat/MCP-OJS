@@ -374,5 +374,211 @@ check('the settings of a deleted entry go with it', db_data.get('orphans') == 0,
 check('MCP audit log records each deletion by ID only',
       len(db_data.get('audit', [])) == 3 and all(set(a) == {'journal', 'submissionId', 'logId'} for a in db_data['audit']), db_data)
 
+# --- 8. Creating log entries ---
+# Pin dateLastActivity to a known past value so we can prove create_event_log does not clobber it to now().
+past_activity = '2024-02-06 12:34:56'
+do('update_submission_dates', submissionId=s2, dateLastActivity=past_activity, syncLogs=False)
+before_create = full(s2)
+
+# Role enforcement (manager-only)
+refused('role_required', 'create_event_log', 'editor', submissionId=s2, message='Editor attempt')
+refused('role_required', 'create_event_log', 'author', submissionId=s2, message='Author attempt')
+refused('role_required', 'create_email_log', 'editor', submissionId=s2, subject='Subj', body='Body', recipients='author@example.org')
+refused('role_required', 'create_email_log', 'author', submissionId=s2, subject='Subj', body='Body', recipients='author@example.org')
+
+# Validation
+refused('missing_argument', 'create_event_log', submissionId=s2, message='   ')
+refused('future_date', 'create_event_log', submissionId=s2, message='Future note', dateLogged='2099-01-01')
+refused('invalid_date', 'create_event_log', submissionId=s2, message='Bad date', dateLogged='2025-02-30')
+refused('invalid_argument', 'create_event_log', submissionId=s2, message='Bad type', eventType=-1)
+refused('not_found', 'create_event_log', submissionId=s2, message='Missing user', userId=999999)
+
+refused('missing_argument', 'create_email_log', submissionId=s2, subject='   ', body='Body', recipients='a@example.org')
+refused('missing_argument', 'create_email_log', submissionId=s2, subject='Subj', body='   ', recipients='a@example.org')
+refused('missing_argument', 'create_email_log', submissionId=s2, subject='Subj', body='Body', recipients='   ')
+refused('future_date', 'create_email_log', submissionId=s2, subject='Subj', body='Body', recipients='a@example.org', dateSent='2099-01-01')
+refused('invalid_date', 'create_email_log', submissionId=s2, subject='Subj', body='Body', recipients='a@example.org', dateSent='2025-02-30')
+refused('invalid_argument', 'create_email_log', submissionId=s2, subject='Subj', body='Body', recipients='a@example.org', eventType=-1)
+refused('not_found', 'create_email_log', submissionId=s2, subject='Subj', body='Body', recipients='a@example.org', senderId=999999)
+refused('not_found', 'create_email_log', submissionId=s2, subject='Subj', body='Body', recipients='a@example.org', recipientUserIds=[999999])
+
+# Preview safety (nothing inserted into event_log or email_log)
+preview('create_event_log', submissionId=s2, message='Preview event note', dateLogged='2024-01-12 08:30:00')
+check('create_event_log preview inserts nothing', ids(full(s2)['items']) == ids(before_create['items']))
+prev_em = call('create_email_log', credential=C, submissionId=s2, subject='Preview email', body='Preview body', recipients='a@example.org', dateSent='2024-01-15 10:15:00')['structuredContent']
+check('create_email_log shows a preview with sendsEmail=false',
+      prev_em.get('preview') is True and prev_em.get('applied') is False and prev_em.get('plan', {}).get('sendsEmail') is False, prev_em)
+prev_decline = call('create_email_log', credential=C, submissionId=s2, subject='Decline note', body='Unable to review.', recipients='editor@example.org', eventType=0x40000006)['structuredContent']
+check('create_email_log preview warns on REVIEW_DECLINE eventType',
+      prev_decline.get('preview') is True and 'review page' in prev_decline.get('plan', {}).get('warning', ''), prev_decline)
+check('create_email_log preview inserts nothing', ids(full(s2)['emailLogs']) == ids(before_create['emailLogs']))
+
+# create_event_log happy paths
+ev_msg = 'Historical editorial note imported.'
+r_ev_custom = do(
+    'create_event_log',
+    submissionId=s2,
+    message=ev_msg,
+    dateLogged='2024-01-12 08:30:00',
+    userId=editor_user['userId'],
+    eventType=0x10000001,
+)
+check('create_event_log returns created entry with custom fields',
+      r_ev_custom.get('applied') is True
+      and r_ev_custom.get('created') is True
+      and isinstance(r_ev_custom.get('logId'), int)
+      and r_ev_custom.get('dateLogged') == '2024-01-12 08:30:00'
+      and r_ev_custom.get('userId') == editor_user['userId']
+      and r_ev_custom.get('user') == editor_user['fullName']
+      and r_ev_custom.get('eventType') == 0x10000001
+      and r_ev_custom.get('message') == ev_msg, r_ev_custom)
+ev_found = next((i for i in full(s2)['items'] if i['logId'] == r_ev_custom['logId']), None)
+check('created event log appears in get_submission_history with matching fields',
+      ev_found is not None
+      and ev_found['date'] == '2024-01-12 08:30:00'
+      and ev_found['user'] == editor_user['fullName']
+      and ev_found['message'] == ev_msg
+      and ev_found['eventType'] == 0x10000001, ev_found)
+sub_after_ev = do('get_submission', submissionId=s2)
+check('create_event_log preserves submissions.date_last_activity',
+      sub_after_ev['dateLastActivity'] == past_activity, sub_after_ev['dateLastActivity'])
+
+r_ev_def = do('create_event_log', submissionId=s2, message='Default options event note.')
+check('create_event_log applies default dateLogged, userId, and eventType',
+      r_ev_def.get('created') is True
+      and isinstance(r_ev_def.get('logId'), int)
+      and isinstance(r_ev_def.get('userId'), int)
+      and bool(r_ev_def.get('user'))
+      and r_ev_def.get('eventType') == 0x01000000
+      and isinstance(r_ev_def.get('dateLogged'), str) and len(r_ev_def['dateLogged']) == 19, r_ev_def)
+check('default create_event_log preserves submissions.date_last_activity',
+      do('get_submission', submissionId=s2)['dateLastActivity'] == past_activity)
+
+# create_email_log happy paths
+em_subject = 'Historical review reminder'
+em_body = 'Please submit your review by Friday.'
+em_from = 'Editor <editor@example.org>'
+em_rcpts = 'Reviewer <reviewer@example.org>'
+em_cc = 'cc@example.org'
+em_bcc = 'bcc@example.org'
+r_em_norm = do(
+    'create_email_log',
+    submissionId=s2,
+    subject=em_subject,
+    body=em_body,
+    recipients=em_rcpts,
+    dateSent='2024-01-15 10:15:00',
+    senderId=editor_user['userId'],
+    cc=em_cc,
+    bcc=em_bcc,
+    recipientUserIds=[reviewer['userId'], reviewer['userId']],
+    **{'from': em_from},
+)
+check('create_email_log creates normal entry without warning and deduplicates recipientUserIds',
+      r_em_norm.get('applied') is True
+      and r_em_norm.get('created') is True
+      and isinstance(r_em_norm.get('logId'), int)
+      and 'warning' not in r_em_norm
+      and r_em_norm.get('dateSent') == '2024-01-15 10:15:00'
+      and r_em_norm.get('senderId') == editor_user['userId']
+      and r_em_norm.get('sender') == editor_user['fullName']
+      and r_em_norm.get('from') == em_from
+      and r_em_norm.get('recipients') == em_rcpts
+      and r_em_norm.get('cc') == em_cc
+      and r_em_norm.get('bcc') == em_bcc
+      and r_em_norm.get('subject') == em_subject
+      and r_em_norm.get('eventType') is None
+      and r_em_norm.get('recipientUserIds') == [reviewer['userId']], r_em_norm)
+em_found = next((e for e in full(s2)['emailLogs'] if e['logId'] == r_em_norm['logId']), None)
+check('created email log appears in get_submission_history(includeEmails=True)',
+      em_found is not None
+      and em_found['dateSent'] == '2024-01-15 10:15:00'
+      and em_found['sender'] == editor_user['fullName']
+      and em_found['from'] == em_from
+      and em_found['recipients'] == em_rcpts
+      and em_found['subject'] == em_subject
+      and em_found['eventType'] is None, em_found)
+
+r_em_dec = do(
+    'create_email_log',
+    submissionId=s2,
+    subject='Editorial Decision: Revisions Required',
+    body='Dear Author, please revise your manuscript.',
+    recipients='Author <author@example.org>',
+    eventType=0x30000001,
+)
+check('create_email_log with EDITOR_NOTIFY_AUTHOR warns about author page visibility',
+      r_em_dec.get('created') is True
+      and r_em_dec.get('eventType') == 0x30000001
+      and 'author' in r_em_dec.get('warning', '')
+      and bool(r_em_dec.get('from'))
+      and isinstance(r_em_dec.get('dateSent'), str) and len(r_em_dec['dateSent']) == 19, r_em_dec)
+
+# DB verification of email_log, email_log_users, and mcp_ojs_audit
+db_check = subprocess.run([*PHP, '-r', f"""
+require 'tools/bootstrap.php';
+use Illuminate\\Support\\Facades\\DB;
+$email = DB::table('email_log')->where('log_id', {r_em_norm['logId']})->first();
+$emailUsers = DB::table('email_log_users')->where('email_log_id', {r_em_norm['logId']})->pluck('user_id')->map(fn ($id) => (int) $id)->all();
+$auditRows = DB::table('mcp_ojs_audit')->where('submission_id', {s2})->whereIn('tool', ['create_event_log', 'create_email_log'])->orderBy('audit_id')->get(['tool', 'result', 'details', 'message'])->map(fn ($r) => ['tool' => $r->tool, 'result' => $r->result, 'details' => $r->details ? json_decode($r->details, true) : null, 'message' => $r->message])->all();
+echo json_encode(['email' => $email, 'emailUsers' => $emailUsers, 'audit' => $auditRows]) . "\\n";
+"""], capture_output=True, text=True)
+db_lines = [l for l in db_check.stdout.splitlines() if l.startswith('{')]
+db_data = json.loads(db_lines[-1]) if db_lines else {}
+em_row = db_data.get('email') or {}
+check('DB email_log and email_log_users rows match created email log',
+      int(em_row.get('assoc_type') or 0) == 1048585
+      and int(em_row.get('assoc_id') or 0) == s2
+      and int(em_row.get('sender_id') or 0) == editor_user['userId']
+      and em_row.get('date_sent') == '2024-01-15 10:15:00'
+      and em_row.get('from_address') == em_from
+      and em_row.get('recipients') == em_rcpts
+      and em_row.get('cc_recipients') == em_cc
+      and em_row.get('bcc_recipients') == em_bcc
+      and em_row.get('subject') == em_subject
+      and em_row.get('body') == em_body
+      and em_row.get('event_type') is None
+      and db_data.get('emailUsers') == [reviewer['userId']], db_data)
+
+forbidden_audit_keys = {'message', 'subject', 'body', 'from', 'recipients', 'cc', 'bcc'}
+sensitive_values = [ev_msg, em_subject, em_body, em_from, em_rcpts, em_cc, em_bcc]
+audit_rows = db_data.get('audit', [])
+audit_ok = [r for r in audit_rows if r.get('result') == 'success']
+audit_blob = json.dumps(audit_rows)
+check('MCP audit log records create_event_log and create_email_log without content or PII',
+      len([r for r in audit_ok if r['tool'] == 'create_event_log']) == 2
+      and len([r for r in audit_ok if r['tool'] == 'create_email_log']) == 2
+      and all(isinstance(r.get('details'), dict) and not (forbidden_audit_keys & set(r['details'])) for r in audit_rows if r.get('details') is not None)
+      and all(s not in audit_blob for s in sensitive_values),
+      audit_rows)
+ev_audit = next((r['details'] for r in audit_ok if r['tool'] == 'create_event_log' and r['details'].get('dateLogged') == '2024-01-12 08:30:00'), None)
+em_audit = next((r['details'] for r in audit_ok if r['tool'] == 'create_email_log' and r['details'].get('dateSent') == '2024-01-15 10:15:00'), None)
+check('MCP audit log records safe identifiers and options for create_event_log and create_email_log',
+      ev_audit == {'journal': J, 'submissionId': s2, 'dateLogged': '2024-01-12 08:30:00', 'userId': editor_user['userId'], 'eventType': 0x10000001}
+      and em_audit is not None
+      and em_audit.get('journal') == J
+      and em_audit.get('submissionId') == s2
+      and em_audit.get('dateSent') == '2024-01-15 10:15:00'
+      and em_audit.get('senderId') == editor_user['userId']
+      and set(em_audit.get('recipientUserIds') or []) == {reviewer['userId']},
+      {'ev': ev_audit, 'em': em_audit})
+
+# Round-trip compatibility: date-update and delete newly created event and email log entries
+r_ev_upd = do('update_event_log_date', submissionId=s2, logId=r_ev_custom['logId'], dateLogged='2024-01-13 09:00:00')
+check('created event log date can be updated', r_ev_upd.get('dateLogged') == '2024-01-13 09:00:00', r_ev_upd)
+r_em_upd = do('update_email_log_date', submissionId=s2, logId=r_em_norm['logId'], dateSent='2024-01-16 11:00:00')
+check('created email log date can be updated', r_em_upd.get('dateSent') == '2024-01-16 11:00:00', r_em_upd)
+
+do('delete_event_log', submissionId=s2, logId=r_ev_custom['logId'])
+do('delete_event_log', submissionId=s2, logId=r_ev_def['logId'])
+do('delete_email_log', submissionId=s2, logId=r_em_norm['logId'])
+do('delete_email_log', submissionId=s2, logId=r_em_dec['logId'])
+after_cleanup = full(s2)
+check('created event and email logs can be deleted cleanly',
+      ids(after_cleanup['items']) == ids(before_create['items'])
+      and ids(after_cleanup['emailLogs']) == ids(before_create['emailLogs']),
+      {'beforeEv': len(before_create['items']), 'afterEv': len(after_cleanup['items']),
+       'beforeEm': len(before_create['emailLogs']), 'afterEm': len(after_cleanup['emailLogs'])})
+
 print(f'\n{passed} passed, {fails} failed')
 sys.exit(1 if fails else 0)

@@ -438,6 +438,18 @@ msgstr "Delete email log entry"
 msgid "plugins.generic.mcpOjs.tool.delete_email_log.description"
 msgstr "Delete for good one entry of the email log of a submission. Letters shown to the author disappear from their page."
 
+msgid "plugins.generic.mcpOjs.tool.create_event_log"
+msgstr "Create activity log entry"
+
+msgid "plugins.generic.mcpOjs.tool.create_event_log.description"
+msgstr "Create an activity log entry (event_log) on a submission without changing dateLastActivity (managers only)."
+
+msgid "plugins.generic.mcpOjs.tool.create_email_log"
+msgstr "Create email log entry"
+
+msgid "plugins.generic.mcpOjs.tool.create_email_log.description"
+msgstr "Record a sent email log entry (email_log) on a submission without sending an email. Decision or decline event types appear on the author or review page (managers only)."
+
 msgid "plugins.generic.mcpOjs.tool.record_decision"
 msgstr "Record decision"
 

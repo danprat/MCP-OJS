@@ -57,6 +57,7 @@ class AuditLog
         'dateLogged', 'dateSent', 'dateAssigned', 'dateNotified', 'dateConfirmed', 'dateCompleted',
         'dateConsidered', 'dateAcknowledged', 'dateReminded', 'dateRated', 'dateCancelled',
         'dateResponseDue', 'dateDue', 'syncLogs', 'logEvent', 'includeEmails',
+        'eventType', 'senderId', 'recipientUserIds',
         'auditCredential', 'auditResult', 'auditTool', 'auditFrom', 'auditTo', 'deleted',
     ];
 

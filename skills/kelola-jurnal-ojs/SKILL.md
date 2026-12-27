@@ -72,7 +72,7 @@ kirim → tugaskan editor → seleksi awal → review (1..n putaran) → penyunt
 | copyediting | Naskah bersih | `upload_submission_file`, `create_discussion` |
 | production | Galley dan metadata lengkap | `create_galley`, `update_publication_metadata`, `publish_publication` |
 | terbit | Edisi tampil, DOI terdaftar | `publish_issue`, `assign_dois`, `deposit_dois` |
-| koreksi tanggal & log | Rapikan tanggal alur naskah dan riwayat log (khusus manager/admin) | `update_submission_dates`, `update_decision_date`, `update_submission_file_dates`, `update_review_dates`, `update_event_log_date`, `update_email_log_date`, `delete_event_log`, `delete_email_log` |
+| koreksi tanggal & log | Rapikan tanggal alur naskah dan riwayat log (khusus manager/admin) | `update_submission_dates`, `update_decision_date`, `update_submission_file_dates`, `update_review_dates`, `update_event_log_date`, `update_email_log_date`, `delete_event_log`, `delete_email_log`, `create_event_log`, `create_email_log` |
 
 Baca berkas berikut sesuai kebutuhan, bukan semuanya sekaligus:
 

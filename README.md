@@ -4,13 +4,13 @@
 
 <p>
   <strong>Native Model Context Protocol (MCP) server plugin for Open Journal Systems (OJS) 3.5</strong><br />
-  Connect Claude Code, Codex, Cursor, VS Code, Gemini CLI, Claude Desktop, and any MCP client directly to your journal's full editorial, reviewer, and author workflows through <strong>143 tools</strong>.
+  Connect Claude Code, Codex, Cursor, VS Code, Gemini CLI, Claude Desktop, and any MCP client directly to your journal's full editorial, reviewer, and author workflows through <strong>145 tools</strong>.
 </p>
 
 <p>
   <a href="https://pkp.sfu.ca/ojs/"><img src="https://img.shields.io/badge/OJS-3.5.0.6%2B-brightgreen" alt="OJS 3.5.0.6+" /></a>
-  <a href="version.xml"><img src="https://img.shields.io/badge/version-5.5.2.0-blue" alt="Version 5.5.2.0" /></a>
-  <a href="#tool-reference"><img src="https://img.shields.io/badge/tools-143%20(98%20core%20%2B%2045%20bridges)-blueviolet" alt="143 Tools (98 core + 45 bridges)" /></a>
+  <a href="version.xml"><img src="https://img.shields.io/badge/version-5.5.3.0-blue" alt="Version 5.5.3.0" /></a>
+  <a href="#tool-reference"><img src="https://img.shields.io/badge/tools-145%20(100%20core%20%2B%2045%20bridges)-blueviolet" alt="145 Tools (100 core + 45 bridges)" /></a>
   <a href="https://modelcontextprotocol.io"><img src="https://img.shields.io/badge/MCP-2025--11--25-purple" alt="MCP 2025-11-25" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-lightgrey" alt="License GPL-3.0" /></a>
 </p>
@@ -39,7 +39,7 @@ MCP OJS embeds a stateless Streamable HTTP MCP server right inside OJS 3.5 — n
 
 | Capability | Details |
 | :--- | :--- |
-| **143 Tools Across 18 Categories** | **98 core tools** covering editorial triage (`get_my_tasks`), submissions, decisions, peer review, reviewer & author self-service, discussions, publishing, galleys, issues, DOIs, users, settings, payments, stats, and plugins — plus **45 bridge tools** across **27 OJSBR ecosystem plugins**. |
+| **145 Tools Across 18 Categories** | **100 core tools** covering editorial triage (`get_my_tasks`), submissions, decisions, peer review, reviewer & author self-service, discussions, publishing, galleys, issues, DOIs, users, settings, payments, stats, and plugins — plus **45 bridge tools** across **27 OJSBR ecosystem plugins**. |
 | **Resources & Prompts** | Attach the files of submissions and the policies of a journal from the client's own menu, and start a decision letter or a reviewer invitation with a slash command. Same limits as the tools. |
 | **Zero OJS Core Modifications** | Delegates directly to OJS 3.5 repositories, forms, decision steps, policies, and mailers (`Repo::publication()->publish()`, `AddParticipantForm`, reviewer forms, etc.) so emails, activity logs, and notifications stay identical to the UI. |
 | **Per-Agent Scoped Credentials** | Issue as many named Bearer tokens (`ojsmcp_…`) as you need ("Codex – production", "Cloud – staging"). Each token is SHA-256 hashed at rest, scoped to specific journals and tools, and re-authorized live against OJS roles on every call. |
@@ -54,7 +54,7 @@ MCP OJS embeds a stateless Streamable HTTP MCP server right inside OJS 3.5 — n
 
 | Application | Branch | Plugin Release | Tested On |
 | :--- | :--- | :--- | :--- |
-| OJS 3.5.x | [`stable-3_5_0`](../../tree/stable-3_5_0) *(default)* | `5.5.2.0` | OJS **3.5.0.6** (`pkp-lib 3_5_0-6`), PHP 8.2 / 8.3, MariaDB 11.4 / MySQL / PostgreSQL |
+| OJS 3.5.x | [`stable-3_5_0`](../../tree/stable-3_5_0) *(default)* | `5.5.3.0` | OJS **3.5.0.6** (`pkp-lib 3_5_0-6`), PHP 8.2 / 8.3, MariaDB 11.4 / MySQL / PostgreSQL |
 
 The first number of the version identifies the OJS line (`5.x` = OJS 3.5). OMP and OPS are not supported.
 
@@ -90,7 +90,7 @@ Choose one installation source:
   ```
 - **Package locally from source:**
   ```bash
-  git archive --format=tar.gz --prefix="mcpOjs/" -o mcpOjs-5.5.2.0.tar.gz HEAD
+  git archive --format=tar.gz --prefix="mcpOjs/" -o mcpOjs-5.5.3.0.tar.gz HEAD
   ```
 
 Then install it into OJS:
@@ -378,21 +378,21 @@ Legend: `✎` changes OJS (preview first, then `confirm=true`) · `⚠` sensitiv
 
 Output fields use stable English names (`submissionId`, `stage` as a word, multilingual fields as `{locale: value}` maps). Full parameter schemas and descriptions are exposed dynamically through `tools/list`.
 
-### Category Overview (143 Tools)
+### Category Overview (145 Tools)
 
 | Group | Categories | Tools |
 | :--- | :--- | :---: |
 | **Journal & Impersonation** | `journal` (2), `impersonation` (3) | **5** |
-| **Editorial Triage, Submissions & Workflow** | `submissions` (12), `workflow` (4) | **16** |
+| **Editorial Triage, Submissions & Workflow** | `submissions` (14), `workflow` (4) | **18** |
 | **Peer Review — Editorial Management** | `review` (10) | **10** |
 | **Reviewer & Author Workflows** | `reviewer` (6), `author` (8) | **14** |
 | **Discussions, Publications & Files** | `discussions` (5), `publication` (7), `files` (8) | **20** |
 | **Issues & DOIs** | `issues` (6), `dois` (4) | **10** |
 | **Users, Settings, Payments, Stats & Plugins** | `users` (8), `settings` (4), `payments` (4), `stats` (2), `plugins` (5) | **23** |
 | **OJSBR Ecosystem Plugin Bridges** | `ojsbr` (27 plugins) | **45** |
-| **Total** | **18 categories** | **143** |
+| **Total** | **18 categories** | **145** |
 
-### Core Tools (96)
+### Core Tools (100)
 
 <details>
 <summary><strong>Journal & Impersonation</strong> (5 tools)</summary>
@@ -408,7 +408,7 @@ Output fields use stable English names (`submissionId`, `stage` as a word, multi
 </details>
 
 <details>
-<summary><strong>Editorial Triage, Submissions & Workflow</strong> (16 tools)</summary>
+<summary><strong>Editorial Triage, Submissions & Workflow</strong> (18 tools)</summary>
 
 | Category | Tool | Flags | Description |
 | :--- | :--- | :---: | :--- |
@@ -424,6 +424,8 @@ Output fields use stable English names (`submissionId`, `stage` as a word, multi
 | submissions | `update_email_log_date` | ✎ | Correct `dateSent` of a sent email log entry (`email_log`) of a submission (managers only; no future dates; recorded in MCP audit log only). |
 | submissions | `delete_event_log` | ✎⚠ | Delete for good one activity log entry (`event_log`) of a submission; the decision, file or assignment it tells about stays (managers only; recorded in MCP audit log only). |
 | submissions | `delete_email_log` | ✎⚠ | Delete for good one sent email log entry (`email_log`) of a submission. Decision letters disappear from the author's page and decline messages from the review page; the result warns about it (managers only; recorded in MCP audit log only). |
+| submissions | `create_event_log` | ✎ | Create an activity log entry (`event_log`) on a submission (for example, to record an offline editorial action or restore missing history). Does not change `dateLastActivity`; future `dateLogged` refused (managers only; recorded in MCP audit log only, without message text). |
+| submissions | `create_email_log` | ✎ | Record a sent email log entry (`email_log`, plus `email_log_users` when `recipientUserIds` are given) on a submission. Does **not** send an actual email. With decision or reviewer-decline `eventType` values, OJS displays the entry on the author or review page (warned in preview and result); future `dateSent` refused (managers only; recorded in MCP audit log only, without email text or addresses). |
 | workflow | `record_decision` | ✎⚠ | Record an editorial decision on a submission (send to review, request revisions, accept, decline, send to production, recommendations...). The decision must belong to the current stage; get_submission_workflow lists the ones the account may take now. Sends the decision emails of the journal unless skipped, and copies the selected files to the next stage. |
 | workflow | `assign_participant` | ✎ | Assign a user to a submission in a user group (editor, section editor, copyeditor, layout editor, proofreader...) or change the options of an existing assignment. The user must belong to the user group, and the group must take part in the stage. Optionally sends the user a message (opens a discussion). |
 | workflow | `remove_participant` | ✎⚠ | Remove a participant assignment (stageAssignmentId from get_submission_workflow). |

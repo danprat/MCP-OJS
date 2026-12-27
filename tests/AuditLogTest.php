@@ -99,7 +99,16 @@ class AuditLogTest extends PKPTestCase
             'syncLogs' => true,
             'logEvent' => false,
             'includeEmails' => true,
+            'eventType' => 16777216,
+            'senderId' => 5,
+            'recipientUserIds' => [8, 9],
+            'message' => 'Should be dropped',
             'subject' => 'Should be dropped',
+            'body' => 'Should be dropped',
+            'from' => 'editor@example.org',
+            'recipients' => 'author@example.org',
+            'cc' => 'cc@example.org',
+            'bcc' => 'bcc@example.org',
         ]);
         $this->assertSame([
             'journal' => 'journala',
@@ -118,6 +127,9 @@ class AuditLogTest extends PKPTestCase
             'syncLogs' => true,
             'logEvent' => false,
             'includeEmails' => true,
+            'eventType' => 16777216,
+            'senderId' => 5,
+            'recipientUserIds' => [8, 9],
         ], $details);
     }
 
