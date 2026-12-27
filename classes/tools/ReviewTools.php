@@ -214,7 +214,7 @@ class ReviewTools
             new ToolDefinition(
                 'update_review_dates',
                 'Change review history dates',
-                'Correct review assignment dates (assigned, notified, confirmed, completed, considered, acknowledged, reminded, rated, cancelled, response due, review due) without emailing the reviewer (YYYY-MM-DD or YYYY-MM-DD HH:MM:SS; time is kept when only a date is given; future dates are refused for historical dates, allowed for dateResponseDue and dateDue). Automatically aligns matching Activity Log, Email Log, and review comment timestamps unless syncLogs=false, and optionally skips writing a "dates changed" entry in event_log (logEvent=false; MCP Audit Log still records every call). Manager-only.',
+                'Correct review assignment dates (assigned, notified, confirmed, completed, considered, acknowledged, reminded, rated, cancelled, response due, review due) without emailing the reviewer (YYYY-MM-DD or YYYY-MM-DD HH:MM:SS; time is kept when only a date is given; future dates are refused for historical dates, allowed for dateResponseDue and dateDue). Automatically aligns matching Activity Log, Email Log, and review comment timestamps unless syncLogs=false. Keeps OJS event_log clean by default (pass logEvent=true to also record a "dates changed" entry; MCP Audit Log always records every call). Manager-only.',
                 'review',
                 ['properties' => [
                     'submissionId' => $submissionId,
@@ -231,7 +231,7 @@ class ReviewTools
                     'dateResponseDue' => ['type' => 'string', 'description' => 'Response due date. Future dates allowed.'],
                     'dateDue' => ['type' => 'string', 'description' => 'Review due date. Future dates allowed.'],
                     'syncLogs' => ['type' => 'boolean', 'description' => 'Automatically align matching Activity Log (event_log), Email Log (email_log), and review comment timestamps. Default true.'],
-                    'logEvent' => ['type' => 'boolean', 'description' => 'Record a "dates changed" entry in the submission Activity Log (event_log). Pass false for clean historical/back-issue migration; MCP Audit Log still records every call. Default true.'],
+                    'logEvent' => ['type' => 'boolean', 'description' => 'Record a "dates changed" entry in the submission Activity Log (event_log). Default false for clean historical/back-issue migration; MCP Audit Log always records every call.'],
                 ], 'required' => ['submissionId', 'reviewAssignmentId']],
                 ToolRegistry::MANAGERS,
                 self::updateReviewDates(...),
@@ -780,7 +780,7 @@ class ReviewTools
         }
 
         $syncLogs = $ctx->boolArg('syncLogs', true);
-        $logEvent = $ctx->boolArg('logEvent', true);
+        $logEvent = $ctx->boolArg('logEvent', false);
         $syncPlan = $syncLogs
             ? DateHelper::planReviewSync($submission->getId(), $assignment, $changes)
             : DateHelper::emptySyncPlan();

@@ -116,14 +116,14 @@ class SubmissionTools
             new ToolDefinition(
                 'update_submission_dates',
                 'Change submission dates',
-                'Correct the submission date (dateSubmitted) and/or last activity date (dateLastActivity) of a submission (YYYY-MM-DD or YYYY-MM-DD HH:MM:SS; time is kept when only a date is given; future dates are refused). Automatically aligns matching Activity Log and Email Log entries unless syncLogs=false, and optionally skips writing a "dates changed" entry in event_log (logEvent=false; MCP Audit Log still records every call). Manager-only.',
+                'Correct the submission date (dateSubmitted) and/or last activity date (dateLastActivity) of a submission (YYYY-MM-DD or YYYY-MM-DD HH:MM:SS; time is kept when only a date is given; future dates are refused). Automatically aligns matching Activity Log and Email Log entries unless syncLogs=false. Keeps OJS event_log clean by default (pass logEvent=true to also record a "dates changed" entry; MCP Audit Log always records every call). Manager-only.',
                 'submissions',
                 ['properties' => [
                     'submissionId' => $submissionId,
                     'dateSubmitted' => ['type' => 'string', 'description' => 'YYYY-MM-DD or YYYY-MM-DD HH:MM:SS; time is kept when only a date is given. Refused for unsubmitted drafts and future dates.'],
                     'dateLastActivity' => ['type' => 'string', 'description' => 'YYYY-MM-DD or YYYY-MM-DD HH:MM:SS; time is kept when only a date is given. Refused for future dates.'],
                     'syncLogs' => ['type' => 'boolean', 'description' => 'Automatically align matching Activity Log (event_log), Email Log (email_log), and review comment timestamps. Default true.'],
-                    'logEvent' => ['type' => 'boolean', 'description' => 'Record a "dates changed" entry in the submission Activity Log (event_log). Pass false for clean historical/back-issue migration; MCP Audit Log still records every call. Default true.'],
+                    'logEvent' => ['type' => 'boolean', 'description' => 'Record a "dates changed" entry in the submission Activity Log (event_log). Default false for clean historical/back-issue migration; MCP Audit Log always records every call.'],
                 ], 'required' => ['submissionId']],
                 ToolRegistry::MANAGERS,
                 self::updateDates(...),
@@ -447,7 +447,7 @@ class SubmissionTools
         }
 
         $syncLogs = $ctx->boolArg('syncLogs', true);
-        $logEvent = $ctx->boolArg('logEvent', true);
+        $logEvent = $ctx->boolArg('logEvent', false);
         $syncPlan = ($syncLogs && $hasSubmitted)
             ? DateHelper::planSubmissionSync($submission->getId(), $dbUpdate['date_submitted'])
             : DateHelper::emptySyncPlan();

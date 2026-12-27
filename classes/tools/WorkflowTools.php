@@ -140,14 +140,14 @@ class WorkflowTools
             new ToolDefinition(
                 'update_decision_date',
                 'Change decision date',
-                'Correct the date an editorial decision was recorded (decisionId from get_submission_workflow; YYYY-MM-DD or YYYY-MM-DD HH:MM:SS; time is kept when only a date is given; future dates are refused). Automatically aligns matching Activity Log and Email Log entries unless syncLogs=false, and optionally skips writing a "dates changed" entry in event_log (logEvent=false; MCP Audit Log still records every call). Manager-only.',
+                'Correct the date an editorial decision was recorded (decisionId from get_submission_workflow; YYYY-MM-DD or YYYY-MM-DD HH:MM:SS; time is kept when only a date is given; future dates are refused). Automatically aligns matching Activity Log and Email Log entries unless syncLogs=false. Keeps OJS event_log clean by default (pass logEvent=true to also record a "dates changed" entry; MCP Audit Log always records every call). Manager-only.',
                 'workflow',
                 ['properties' => [
                     'submissionId' => $submissionId,
                     'decisionId' => ['type' => 'integer', 'description' => 'Decision ID (from get_submission_workflow).'],
                     'dateDecided' => ['type' => 'string', 'description' => 'YYYY-MM-DD or YYYY-MM-DD HH:MM:SS; time is kept when only a date is given; future dates are refused.'],
                     'syncLogs' => ['type' => 'boolean', 'description' => 'Automatically align matching Activity Log (event_log), Email Log (email_log), and review comment timestamps. Default true.'],
-                    'logEvent' => ['type' => 'boolean', 'description' => 'Record a "dates changed" entry in the submission Activity Log (event_log). Pass false for clean historical/back-issue migration; MCP Audit Log still records every call. Default true.'],
+                    'logEvent' => ['type' => 'boolean', 'description' => 'Record a "dates changed" entry in the submission Activity Log (event_log). Default false for clean historical/back-issue migration; MCP Audit Log always records every call.'],
                 ], 'required' => ['submissionId', 'decisionId', 'dateDecided']],
                 ToolRegistry::MANAGERS,
                 self::updateDecisionDate(...),
@@ -505,7 +505,7 @@ class WorkflowTools
         $type = $decision->getDecisionType();
         $changes = ['dateDecided' => ['before' => $before, 'after' => $after]];
         $syncLogs = $ctx->boolArg('syncLogs', true);
-        $logEvent = $ctx->boolArg('logEvent', true);
+        $logEvent = $ctx->boolArg('logEvent', false);
         $syncPlan = $syncLogs
             ? DateHelper::planDecisionSync($submission->getId(), $decision->getId(), $type, $before, $after)
             : DateHelper::emptySyncPlan();

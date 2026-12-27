@@ -382,7 +382,7 @@ msgid "plugins.generic.mcpOjs.tool.update_submission_dates"
 msgstr "Change submission dates"
 
 msgid "plugins.generic.mcpOjs.tool.update_submission_dates.description"
-msgstr "Correct the submission date and last activity date of a submission (managers only, logged)."
+msgstr "Correct the submission date and last activity date of a submission (managers only, audit-logged)."
 
 msgid "plugins.generic.mcpOjs.tool.get_submission_history"
 msgstr "Activity log"
@@ -424,7 +424,7 @@ msgid "plugins.generic.mcpOjs.tool.update_decision_date"
 msgstr "Change decision date"
 
 msgid "plugins.generic.mcpOjs.tool.update_decision_date.description"
-msgstr "Correct the date of an editorial decision (managers only, logged)."
+msgstr "Correct the date of an editorial decision (managers only, audit-logged)."
 
 msgid "plugins.generic.mcpOjs.tool.list_reviews"
 msgstr "List reviews"
@@ -484,7 +484,7 @@ msgid "plugins.generic.mcpOjs.tool.update_review_dates"
 msgstr "Change review history dates"
 
 msgid "plugins.generic.mcpOjs.tool.update_review_dates.description"
-msgstr "Correct review assignment history and due dates without emailing (managers only, logged)."
+msgstr "Correct review assignment history and due dates without emailing (managers only, audit-logged)."
 
 msgid "plugins.generic.mcpOjs.tool.list_discussions"
 msgstr "List discussions"
@@ -598,7 +598,7 @@ msgid "plugins.generic.mcpOjs.tool.update_submission_file_dates"
 msgstr "Change submission file dates"
 
 msgid "plugins.generic.mcpOjs.tool.update_submission_file_dates.description"
-msgstr "Correct upload and modification dates of a submission or revision file (managers only, logged)."
+msgstr "Correct upload and modification dates of a submission or revision file (managers only, audit-logged)."
 
 msgid "plugins.generic.mcpOjs.tool.create_galley"
 msgstr "Create galley"

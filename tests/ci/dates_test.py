@@ -97,12 +97,12 @@ res = do('update_submission_dates', submissionId=sid, dateSubmitted='2025-01-10'
 check('date-only keeps existing time', res['dateSubmitted'] == f'2025-01-10 {orig_time}', res)
 check('dateLastActivity is preserved when omitted', res['dateLastActivity'] == orig_activity, res)
 
-res = do('update_submission_dates', submissionId=sid, dateSubmitted='2024-02-29 09:15:30', dateLastActivity='2024-03-01 10:20:30')
+res = do('update_submission_dates', submissionId=sid, dateSubmitted='2024-02-29 09:15:30', dateLastActivity='2024-03-01 10:20:30', logEvent=True)
 sub_after = do('get_submission', submissionId=sid)
 check('explicit datetime updates dateSubmitted and dateLastActivity',
       sub_after['dateSubmitted'] == '2024-02-29 09:15:30' and sub_after['dateLastActivity'] == '2024-03-01 10:20:30', sub_after)
-# Updating only dateSubmitted must not let Repo::eventLog()->add() stamp dateLastActivity back to now().
-res_only_sub = do('update_submission_dates', submissionId=sid, dateSubmitted='2024-02-28')
+# Updating only dateSubmitted with logEvent=True must not let Repo::eventLog()->add() stamp dateLastActivity back to now().
+res_only_sub = do('update_submission_dates', submissionId=sid, dateSubmitted='2024-02-28', logEvent=True)
 check('updating only dateSubmitted keeps past dateLastActivity intact',
       res_only_sub['dateSubmitted'] == '2024-02-28 09:15:30' and res_only_sub['dateLastActivity'] == '2024-03-01 10:20:30', res_only_sub)
 hist = [h['message'] for h in do('get_submission_history', submissionId=sid)['items']]
@@ -135,7 +135,7 @@ refused('future_date', 'update_decision_date', submissionId=sid, decisionId=by_d
 preview('update_decision_date', submissionId=sid, decisionId=by_dec['send_to_review'], dateDecided='2024-03-05 11:00:00')
 do('update_decision_date', submissionId=sid, decisionId=by_dec['send_to_review'], dateDecided='2024-03-05 11:00:00')
 do('update_decision_date', submissionId=sid, decisionId=by_dec['request_revisions'], dateDecided='2024-04-10 14:00:00')
-do('update_decision_date', submissionId=sid, decisionId=by_dec['accept'], dateDecided='2024-05-01 16:00:00')
+do('update_decision_date', submissionId=sid, decisionId=by_dec['accept'], dateDecided='2024-05-01 16:00:00', logEvent=True)
 wf_after = {d['decision']: d['dateDecided'] for d in do('get_submission_workflow', submissionId=sid)['decisions']}
 check('all decision dates updated',
       wf_after['send_to_review'] == '2024-03-05 11:00:00' and wf_after['request_revisions'] == '2024-04-10 14:00:00' and wf_after['accept'] == '2024-05-01 16:00:00', wf_after)
@@ -152,7 +152,7 @@ do('update_submission_file_dates', submissionId=sid, fileId=rev_file['fileId'], 
 rf1 = next(f for f in do('list_submission_files', submissionId=sid, fileStages=['review_revision'])['files'] if f['fileId'] == rev_file['fileId'])
 check('file date shorthand updates both createdAt and updatedAt', rf1['createdAt'].startswith('2024-04-20') and rf1['updatedAt'].startswith('2024-04-20'), rf1)
 
-do('update_submission_file_dates', submissionId=sid, fileId=rev_file['fileId'], createdAt='2024-04-18 08:00:00', updatedAt='2024-04-20 09:30:00')
+do('update_submission_file_dates', submissionId=sid, fileId=rev_file['fileId'], createdAt='2024-04-18 08:00:00', updatedAt='2024-04-20 09:30:00', logEvent=True)
 rf2 = next(f for f in do('list_submission_files', submissionId=sid, fileStages=['review_revision'])['files'] if f['fileId'] == rev_file['fileId'])
 check('explicit file createdAt and updatedAt persisted', rf2['createdAt'] == '2024-04-18 08:00:00' and rf2['updatedAt'] == '2024-04-20 09:30:00', rf2)
 hist = [h['message'] for h in do('get_submission_history', submissionId=sid)['items']]
@@ -174,6 +174,7 @@ r_upd = do(
     dateCompleted='2024-03-25 15:00:00',
     dateConsidered='2024-03-26 11:00:00',
     dateDue='2099-12-31 23:59:59',
+    logEvent=True,
 )
 ra = do('list_reviews', submissionId=sid)['rounds'][0]['assignments'][0]
 check('review history and future due date updated',
@@ -244,17 +245,17 @@ if hist_full.get('emailLogs') and other_hist.get('emailLogs'):
     em_after = next(i for i in do('get_submission_history', submissionId=sid, includeEmails=True, count=100)['emailLogs'] if i['logId'] == target_em['logId'])
     check('email log explicit datetime updated', em_after['dateSent'] == '2024-03-10 12:13:14', em_after)
 
-# --- 6. Automatic log/comment sync (syncLogs) & clean migration (logEvent=false) ---
+# --- 6. Automatic log/comment sync (syncLogs) & clean migration (default logEvent=false) ---
 s2 = do('author_create_submission', 'author', submit=True, files=[{'fileName': 'sync.txt', 'contentBase64': b64('Sync test.')}], **article)['submissionId']
-# Check submission sync with logEvent=false
+# Check submission sync with default logEvent=false
 h_s2_before = do('get_submission_history', submissionId=s2, includeEmails=True, count=100)
-r_sub_sync = do('update_submission_dates', submissionId=s2, dateSubmitted='2024-01-05 09:00:00', logEvent=False)
+r_sub_sync = do('update_submission_dates', submissionId=s2, dateSubmitted='2024-01-05 09:00:00')
 h_s2_after = do('get_submission_history', submissionId=s2, includeEmails=True, count=100)
 check('submission syncLogs aligns submit event_log and email_log',
       r_sub_sync['synced']['eventLog'] >= 1
       and any(i['eventType'] == 0x10000001 and i['date'] == '2024-01-05 09:00:00' for i in h_s2_after['items']),
       {'synced': r_sub_sync['synced'], 'items': h_s2_after['items']})
-check('logEvent=false does not add a new event_log entry', h_s2_after['itemsMax'] == h_s2_before['itemsMax'],
+check('default logEvent=false does not add a new event_log entry', h_s2_after['itemsMax'] == h_s2_before['itemsMax'],
       {'before': h_s2_before['itemsMax'], 'after': h_s2_after['itemsMax']})
 
 # Check syncLogs=false leaves event_log unchanged
@@ -279,14 +280,14 @@ do('record_decision', submissionId=s2, decision='accept')
 wf2 = {d['decision']: d['decisionId'] for d in do('get_submission_workflow', submissionId=s2)['decisions']}
 h_before_clean = do('get_submission_history', submissionId=s2, includeEmails=True, count=100)
 
-r_dec1 = do('update_decision_date', submissionId=s2, decisionId=wf2['send_to_review'], dateDecided='2024-01-10 10:00:00', logEvent=False)
-r_dec2 = do('update_decision_date', submissionId=s2, decisionId=wf2['request_revisions'], dateDecided='2024-01-25 14:00:00', logEvent=False)
-r_dec3 = do('update_decision_date', submissionId=s2, decisionId=wf2['accept'], dateDecided='2024-02-05 16:00:00', logEvent=False)
+r_dec1 = do('update_decision_date', submissionId=s2, decisionId=wf2['send_to_review'], dateDecided='2024-01-10 10:00:00')
+r_dec2 = do('update_decision_date', submissionId=s2, decisionId=wf2['request_revisions'], dateDecided='2024-01-25 14:00:00')
+r_dec3 = do('update_decision_date', submissionId=s2, decisionId=wf2['accept'], dateDecided='2024-02-05 16:00:00')
 check('decision syncLogs aligns event_log and email_log per decision',
       r_dec1['synced']['eventLog'] >= 1 and r_dec2['synced']['eventLog'] >= 1 and r_dec3['synced']['eventLog'] >= 1,
       {'d1': r_dec1['synced'], 'd2': r_dec2['synced'], 'd3': r_dec3['synced']})
 
-r_file_sync = do('update_submission_file_dates', submissionId=s2, fileId=rev2_file['fileId'], date='2024-01-30 13:00:00', logEvent=False)
+r_file_sync = do('update_submission_file_dates', submissionId=s2, fileId=rev2_file['fileId'], date='2024-01-30 13:00:00')
 check('revision file syncLogs aligns event_log upload entry', r_file_sync['synced']['eventLog'] >= 1, r_file_sync['synced'])
 
 r_rev_sync = do(
@@ -299,14 +300,13 @@ r_rev_sync = do(
     dateCompleted='2024-01-20 15:00:00',
     dateConsidered='2024-01-22 10:00:00',
     dateAcknowledged='2024-01-22 10:05:00',
-    logEvent=False,
 )
 check('review syncLogs aligns event_log, email_log, and reviewComments',
       r_rev_sync['synced']['eventLog'] >= 3 and r_rev_sync['synced']['emailLog'] >= 2 and r_rev_sync['synced']['reviewComments'] >= 1,
       r_rev_sync['synced'])
 
 h_after_clean = do('get_submission_history', submissionId=s2, includeEmails=True, count=100)
-check('logEvent=false across all 4 tools adds zero new event_log rows',
+check('default logEvent=false across all 4 tools adds zero new event_log rows',
       h_after_clean['itemsMax'] == h_before_clean['itemsMax']
       and not any('dates changed:' in i['message'] for i in h_after_clean['items']),
       {'beforeMax': h_before_clean['itemsMax'], 'afterMax': h_after_clean['itemsMax']})
