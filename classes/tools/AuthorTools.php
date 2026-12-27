@@ -113,7 +113,7 @@ class AuthorTools
                     'subtitle' => $multilingual,
                     'abstract' => $multilingual,
                     'keywords' => $vocab,
-                    'locale' => ['type' => 'string', 'description' => 'Submission primary locale; default journal primary locale.'],
+                    'locale' => ['type' => 'string', 'description' => 'Language the manuscript is written in, one of submissionLocales in get_journal; default defaultSubmissionLocale.'],
                     'commentsForTheEditors' => ['type' => 'string'],
                     'contributors' => [
                         'type' => 'array',
@@ -462,7 +462,7 @@ class AuthorTools
             throw ToolError::invalid('invalid_argument', '"title" must be a non-empty locale => text object.');
         }
 
-        $locale = (string) ($ctx->arg('locale') ?: $context->getPrimaryLocale());
+        $locale = (string) ($ctx->arg('locale') ?: $context->getSupportedDefaultSubmissionLocale());
         $supportedLocales = (array) $context->getSupportedSubmissionLocales();
         if ($supportedLocales && !in_array($locale, $supportedLocales, true)) {
             throw ToolError::invalid('invalid_locale', "Locale \"{$locale}\" is not enabled for submissions in this journal.");

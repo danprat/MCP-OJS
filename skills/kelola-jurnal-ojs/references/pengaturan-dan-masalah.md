@@ -13,6 +13,12 @@
 
 `get_journal_settings` dulu, supaya nilai lama bisa ditunjukkan berdampingan dengan yang baru. `update_journal_settings` hanya mengubah kunci yang dikirim. Teks multibahasa berbentuk `{"id": "...", "en": "..."}` dan bahasa yang tidak dikirim tidak berubah. `disableSubmissions: true` menutup penerimaan naskah.
 
+**Bahasa naskah** ("aktifkan bahasa Indonesia"): `get_journal` menunjukkan `submissionLocales` sekarang. Kirim `submissionLocales` berisi **semua** bahasa yang diinginkan, misalnya `["en", "id"]`; yang tidak disebut ditutup untuk naskah baru. `defaultSubmissionLocale: "id"` menjadikannya bawaan. Setelah aktif, kirim naskah dengan `locale` sesuai bahasa tulisannya, dan isi judul serta abstrak dalam bahasa itu.
+
+- Naskah yang sudah masuk tidak berubah bahasanya.
+- Ini tidak mengubah bahasa tampilan OJS. Itu dipasang admin situs di **Administration › Site Settings › Languages**, lalu dicentang di **Settings › Website › Setup › Languages**.
+- Kalau `update_journal_settings` tidak punya `submissionLocales` (sebelum MCP OJS 5.4.2.1), arahkan ke tabel **Submission Languages** di halaman yang sama.
+
 Biaya publikasi: `get_payment_settings`, lalu `set_publication_fee_status` per naskah (`paid`, `waived`, `unpaid`). `publication_fee_off` berarti pembayaran, biaya, atau metode bayarnya belum diatur; metode bayar diatur pertama kali di web.
 
 ## Statistik
@@ -35,6 +41,7 @@ Error berisi `error` dan `message`; pesannya biasanya sudah menyebut perbaikanny
 | `no_text` | Teks tidak bisa diambil di server ini. Pakai `format: "file"` |
 | `file_too_large` | Lebih besar dari batas plugin. Unggah lewat web |
 | `invalid_genre` | Nomor jenis berkas berbeda di tiap jurnal; ambil dari `get_journal`, atau hilangkan |
+| `invalid_locale` | Bahasanya belum aktif untuk naskah di jurnal ini, atau kodenya salah (`id`, bukan `id_ID`). Lihat bagian bahasa naskah |
 | `cannot_publish` | Ada syarat terbit yang kurang, disebut di pesannya |
 | `published` | Versi terbit terkunci. Pakai `create_publication_version` |
 | `revisions_not_requested` | Editor belum meminta revisi di putaran ini |

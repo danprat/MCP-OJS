@@ -13,7 +13,7 @@ Penulis dan reviewer sudah menyetujui bantuan ini lewat email atau WhatsApp, jad
 
 **Memasukkan naskah untuk penulis** (semua langkah dengan `actAs`):
 
-1. `get_journal` untuk `sectionId`, lalu `author_create_submission` dengan `submit: false`. Isi judul, abstrak, kata kunci, dan **semua** penulis sekarang, karena menambah penulis sesudahnya hanya bisa di web. Data penulis yang sudah ada bisa dibetulkan dengan `update_contributor` (tanpa `actAs`). Isi `affiliations` tiap penulis dari naskahnya, karena afiliasi tampil di artikel dan sering dinilai saat akreditasi. Negara atau afiliasi yang tidak diketahui jangan ditebak; kosongkan dan sebutkan di laporan.
+1. `get_journal` untuk `sectionId`, lalu `author_create_submission` dengan `submit: false`. Isi `locale` sesuai bahasa naskahnya kalau ada di `submissionLocales`. Kalau tidak ada, pakai bahasa bawaan jurnal dan sebutkan bahwa bahasanya bisa diaktifkan (`pengaturan-dan-masalah.md`). Isi judul, abstrak, kata kunci, dan **semua** penulis sekarang, karena menambah penulis sesudahnya hanya bisa di web. Data penulis yang sudah ada bisa dibetulkan dengan `update_contributor` (tanpa `actAs`). Isi `affiliations` tiap penulis dari naskahnya, karena afiliasi tampil di artikel dan sering dinilai saat akreditasi. Negara atau afiliasi yang tidak diketahui jangan ditebak; kosongkan dan sebutkan di laporan.
 2. Kirim berkasnya dengan `scripts/kirim_berkas.py author_upload_submission_file ... --arg actAs=USERNAME`.
 3. `author_submit_submission`. OJS memeriksa dulu dan menyebut yang kurang. Setelah terkirim, editor dan penulis menerima email.
 

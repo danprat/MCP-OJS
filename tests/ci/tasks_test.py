@@ -203,5 +203,39 @@ r = rpc(only, 'tools/call', {'name': 'get_my_tasks', 'arguments': {}})
 check('a credential without the other tools gets no suggestion', not r['isError'] and all(g['nextTools'] == [] for g in r['structuredContent']['tasks']), r)
 check('the instructions tell to start with it', 'get_my_tasks' in rpc(only, 'initialize', {})['instructions'])
 
+# Languages of submissions
+# With credentials of its own: each one has 120 calls a minute.
+T = setup('credential', 'manager', 'CI languages', J, 'all', 'noconfirm', 'impersonate')['token']
+C = setup('credential', 'manager', 'CI languages confirm', J, 'all', 'impersonate')['token']
+before = {k: do('get_journal')[k] for k in ('submissionLocales', 'submissionMetadataLocales', 'defaultSubmissionLocale')}
+locales = lambda: {k: do('get_journal')[k] for k in before}
+
+
+def languages_refused(error, token=T, **args):
+    r = rpc(token, 'tools/call', {'name': 'update_journal_settings', 'arguments': {'journal': J, **args}})
+    check(f'languages are refused: {error}', r['isError'] and r['structuredContent'].get('error') == error and locales() == before, r['structuredContent'])
+
+
+do('update_journal_settings', submissionLocales=['en'], submissionMetadataLocales=['en'], defaultSubmissionLocale='en')
+before = locales()
+languages_refused('invalid_locale', submissionLocales=['en', 'xx_XX'])
+languages_refused('default_locale_left_out', submissionLocales=['id'])
+languages_refused('invalid_argument', submissionLocales=[])
+languages_refused('invalid_argument', submissionLocales='id')
+r = rpc(C, 'tools/call', {'name': 'update_journal_settings', 'arguments': {'journal': J, 'submissionLocales': ['en', 'id']}})['structuredContent']
+check('the preview shows the metadata language that comes along and changes nothing', r.get('preview') is True and locales() == before
+      and r['plan']['changes'].get('submissionMetadataLocales') == {'before': ['en'], 'after': ['en', 'id']}, r)
+do('update_journal_settings', submissionLocales=['en', 'id'], itemsPerPage=25)
+check('Indonesian is open, the default stays', locales() == {'submissionLocales': ['en', 'id'], 'submissionMetadataLocales': ['en', 'id'], 'defaultSubmissionLocale': 'en'}, locales())
+indonesian = {'sectionId': article['sectionId'], 'title': {'id': 'Naskah uji', 'en': 'Test manuscript'}, 'abstract': {'id': '<p>Abstrak.</p>'}, 'files': article['files']}
+sid = do('author_create_submission', 'author', locale='id', submit=True, **indonesian)['submissionId']
+check('an Indonesian manuscript is recorded as such', do('author_get_submission', 'author', submissionId=sid)['locale'] == 'id')
+do('update_journal_settings', defaultSubmissionLocale='id')
+sid = do('author_create_submission', 'author', submit=True, **indonesian)['submissionId']
+check('and is the default once chosen', do('author_get_submission', 'author', submissionId=sid)['locale'] == 'id')
+do('update_journal_settings', submissionLocales=['en'], submissionMetadataLocales=['en'], defaultSubmissionLocale='en')
+check('the languages go back', locales() == before, locales())
+check('without changing the manuscripts there are', do('author_get_submission', 'author', submissionId=sid)['locale'] == 'id')
+
 print(f'\n{passed} passed, {fails} failed')
 sys.exit(1 if fails else 0)

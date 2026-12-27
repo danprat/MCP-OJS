@@ -470,8 +470,8 @@ Output fields use stable English names (`submissionId`, `stage` as a word, multi
 | users | `remove_user_roles` | ✎⚠ | End the membership of a user in user groups of the journal (the history of past roles is kept, as in OJS 3.5). |
 | users | `set_user_status` | ✎⚠ | Disable an account (the person can no longer log in) or enable it again. Only for accounts the bound account may administer. |
 | users | `update_user` | ✎ | Change the profile of an account: names, email, affiliation, country, ORCID URL, phone, biography, review interests. Only for accounts the bound account may administer. |
-| settings | `get_journal_settings` |  | The editable settings of the journal: names and description, about, author and review guidelines, submission checklist, policies (copyright, privacy, open access, competing interests), contact and support, ISSN, publisher, review defaults, license, whether submissions are open. |
-| settings | `update_journal_settings` | ✎ | Change settings of the journal (only the keys given; multilingual texts replace the given locales). Validated by OJS as in the settings forms. |
+| settings | `get_journal_settings` |  | The editable settings of the journal: names and description, about, author and review guidelines, submission checklist, policies (copyright, privacy, open access, competing interests), contact and support, ISSN, publisher, review defaults, license, whether submissions are open, languages of submissions. |
+| settings | `update_journal_settings` | ✎ | Change settings of the journal, also the languages of submissions (only the keys given; multilingual texts replace the given locales). Validated by OJS as in the settings forms. |
 | settings | `create_section` | ✎ | Create a section of the journal. |
 | settings | `update_section` | ✎ | Change a section (sectionId from get_journal): titles, policy, open or closed to submissions, peer review, abstract word limit. |
 | payments | `get_payment_settings` |  | Whether payments are on, the currency, each fee (publication, article and issue purchase, membership) and the payment method plugin configured. |

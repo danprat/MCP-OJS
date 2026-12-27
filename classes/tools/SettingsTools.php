@@ -10,7 +10,7 @@
  *
  * @brief Journal settings for managers: reading and changing a fixed list of settings (texts
  *  of the journal, policies, guidelines, contact, ISSN, review defaults, license, submissions on
- *  or off) through the core's context service (validate() then edit(), as the settings forms),
+ *  or off, languages of submissions) through the core's context service (validate() then edit(), as the settings forms),
  *  and creating or changing sections.
  */
 
@@ -21,6 +21,8 @@ use APP\facades\Repo;
 use APP\plugins\generic\mcpOjs\classes\mcp\ToolContext;
 use APP\plugins\generic\mcpOjs\classes\mcp\ToolDefinition;
 use APP\plugins\generic\mcpOjs\classes\mcp\ToolError;
+use PKP\context\Context;
+use PKP\facades\Locale;
 use PKP\services\interfaces\EntityWriteInterface;
 
 class SettingsTools
@@ -40,6 +42,13 @@ class SettingsTools
         'disableSubmissions' => 'boolean', 'enableAnnouncements' => 'boolean', 'itemsPerPage' => 'integer', 'emailSignature' => 'string',
     ];
 
+    /** Languages of submissions: argument => setting of the context. */
+    public const LOCALE_SETTINGS = [
+        'submissionLocales' => 'supportedSubmissionLocales',
+        'submissionMetadataLocales' => 'supportedSubmissionMetadataLocales',
+        'defaultSubmissionLocale' => 'supportedDefaultSubmissionLocale',
+    ];
+
     /** @return ToolDefinition[] */
     public static function definitions(): array
     {
@@ -54,6 +63,9 @@ class SettingsTools
         $settings['copyrightHolderType']['description'] = 'author, context or other.';
         $settings['copyrightYearBasis']['description'] = 'issue or submission.';
         $settings['doiPrefix']['description'] = 'DOI prefix of the journal, e.g. 10.12345.';
+        $settings['submissionLocales'] = ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'All the languages authors may submit in, e.g. ["en", "id"]; one left out is closed to new submissions. The language of the website is not changed.'];
+        $settings['submissionMetadataLocales'] = ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'All the languages titles, abstracts and keywords can be given in. The languages of submissions are always added.'];
+        $settings['defaultSubmissionLocale'] = ['type' => 'string', 'description' => 'Language a new submission starts in, e.g. id. Added to the languages of submissions.'];
         $section = [
             'title' => ['type' => 'object', 'additionalProperties' => ['type' => 'string']],
             'abbrev' => ['type' => 'object', 'additionalProperties' => ['type' => 'string']],
@@ -73,7 +85,7 @@ class SettingsTools
             new ToolDefinition(
                 'get_journal_settings',
                 'Journal settings (full)',
-                'The editable settings of the journal: names and description, about, author and review guidelines, submission checklist, policies (copyright, privacy, open access, competing interests), contact and support, ISSN, publisher, review defaults, license, whether submissions are open.',
+                'The editable settings of the journal: names and description, about, author and review guidelines, submission checklist, policies (copyright, privacy, open access, competing interests), contact and support, ISSN, publisher, review defaults, license, whether submissions are open, languages of submissions.',
                 'settings',
                 ['properties' => ['keys' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Only these settings.']]],
                 ToolRegistry::MANAGERS,
@@ -82,7 +94,7 @@ class SettingsTools
             new ToolDefinition(
                 'update_journal_settings',
                 'Change journal settings',
-                'Change settings of the journal (only the keys given; multilingual texts replace the given locales). Validated by OJS as in the settings forms.',
+                'Change settings of the journal, also the languages of submissions (only the keys given; multilingual texts replace the given locales). Validated by OJS as in the settings forms.',
                 'settings',
                 ['properties' => $settings],
                 ToolRegistry::MANAGERS,
@@ -115,11 +127,11 @@ class SettingsTools
     public static function getSettings(ToolContext $ctx, array $args): array
     {
         $context = $ctx->context();
-        $keys = array_merge(self::TEXT_SETTINGS, array_keys(self::VALUE_SETTINGS));
+        $keys = array_merge(self::TEXT_SETTINGS, array_keys(self::VALUE_SETTINGS), array_keys(self::LOCALE_SETTINGS));
         $only = array_values(array_intersect($keys, (array) $ctx->arg('keys', [])));
         $out = ['journal' => $context->getPath()];
         foreach ($only ?: $keys as $key) {
-            $value = $context->getData($key);
+            $value = $context->getData(self::LOCALE_SETTINGS[$key] ?? $key);
             $out[$key] = in_array($key, self::TEXT_SETTINGS, true) ? Formatter::multilingual($value) : $value;
         }
         return array_filter($out, fn ($v) => $v !== null && $v !== '' && $v !== []);
@@ -154,11 +166,63 @@ class SettingsTools
         return $params;
     }
 
+    /**
+     * The settings behind the language arguments, consistent with each other as the languages tables
+     * of the website settings keep them.
+     */
+    protected static function localeParams(Context $context, array $args): array
+    {
+        $given = array_intersect_key($args, self::LOCALE_SETTINGS);
+        if (!$given) {
+            return [];
+        }
+        $check = function (mixed $locale): string {
+            if (!is_string($locale) || !Locale::isLocaleValid($locale)) {
+                throw ToolError::invalid('invalid_locale', 'Not a language code of OJS: ' . mb_substr(is_scalar($locale) ? (string) $locale : gettype($locale), 0, 32) . '. Use e.g. en, id, pt_BR.');
+            }
+            return $locale;
+        };
+        $list = function (string $key) use ($given, $check, $context): array {
+            if (!array_key_exists($key, $given)) {
+                return (array) $context->getData(self::LOCALE_SETTINGS[$key]);
+            }
+            if (!is_array($given[$key]) || !$given[$key]) {
+                throw ToolError::invalid('invalid_argument', "\"{$key}\" must be a list with at least one language code.");
+            }
+            return array_map($check, array_values($given[$key]));
+        };
+        $sorted = function (array ...$lists): array {
+            $all = array_values(array_unique(array_merge(...$lists)));
+            sort($all);
+            return $all;
+        };
+        $submission = $list('submissionLocales');
+        $default = $context->getSupportedDefaultSubmissionLocale();
+        if (array_key_exists('defaultSubmissionLocale', $given)) {
+            $default = $check($given['defaultSubmissionLocale']);
+            $submission[] = $default;
+        } elseif (!in_array($default, $submission, true)) {
+            throw ToolError::invalid('default_locale_left_out', "\"{$default}\" is the default language of submissions: keep it in the list, or pass another defaultSubmissionLocale.");
+        }
+        $submission = $sorted($submission);
+        $metadata = $sorted($list('submissionMetadataLocales'), $submission);
+        return [
+            'supportedSubmissionLocales' => $submission,
+            'supportedSubmissionMetadataLocales' => $metadata,
+            'supportedDefaultSubmissionLocale' => $default,
+            'supportedAddedSubmissionLocales' => $sorted($context->getSupportedAddedSubmissionLocales(), $metadata),
+        ];
+    }
+
     public static function updateSettings(ToolContext $ctx, array $args): array
     {
         $context = $ctx->context();
-        $params = self::params($args, self::TEXT_SETTINGS, self::VALUE_SETTINGS);
+        $localeParams = self::localeParams($context, $args);
+        $others = array_diff_key($args, self::LOCALE_SETTINGS);
+        $params = $localeParams && !array_diff_key($others, ['journal' => 1, 'confirm' => 1]) ? [] : self::params($others, self::TEXT_SETTINGS, self::VALUE_SETTINGS);
         $service = app()->get('context');
+        // Not the languages: validate() only takes those installed on the site, while the submission
+        // languages table takes any OJS knows. localeParams() checked them the same way.
         $errors = $service->validate(EntityWriteInterface::VALIDATE_ACTION_EDIT, $params, $context->getSupportedFormLocales(), $context->getPrimaryLocale());
         if ($errors) {
             throw ToolError::invalid('validation_failed', 'OJS refused the settings: ' . WorkflowTools::flattenErrors($errors), $errors);
@@ -167,8 +231,13 @@ class SettingsTools
         foreach ($params as $key => $value) {
             $changes[$key] = ['before' => $context->getData($key), 'after' => $value];
         }
+        foreach ($localeParams ? self::LOCALE_SETTINGS : [] as $key => $setting) {
+            if (array_key_exists($key, $args) || $context->getData($setting) != $localeParams[$setting]) {
+                $changes[$key] = ['before' => $context->getData($setting), 'after' => $localeParams[$setting]];
+            }
+        }
         if (!$ctx->confirmed()) {
-            return $ctx->preview('Change the journal settings ' . implode(', ', array_keys($params)) . '.', ['changes' => $changes]);
+            return $ctx->preview('Change the journal settings ' . implode(', ', array_keys($changes)) . '.', ['changes' => $changes]);
         }
         // Multilingual values merge into the other locales, as the settings forms send them.
         foreach (self::TEXT_SETTINGS as $key) {
@@ -176,7 +245,14 @@ class SettingsTools
                 $params[$key] = array_merge((array) $context->getData($key), $params[$key]);
             }
         }
-        $service->edit($context, $params, Application::get()->getRequest());
+        $request = Application::get()->getRequest();
+        $known = array_merge((array) $context->getSupportedSubmissionMetadataLocales(), (array) $context->getSupportedFormLocales());
+        $context = $service->edit($context, $params + $localeParams, $request);
+        // The default texts and email templates of a new language, as OJS does. Not for a language the
+        // settings forms already have: its texts may have been changed.
+        foreach (array_diff($localeParams['supportedSubmissionMetadataLocales'] ?? [], $known) as $locale) {
+            $context = $service->restoreLocaleDefaults($context, $request, $locale);
+        }
         return ['applied' => true, 'changed' => array_keys($changes)];
     }
 
