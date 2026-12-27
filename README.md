@@ -9,7 +9,7 @@
 
 <p>
   <a href="https://pkp.sfu.ca/ojs/"><img src="https://img.shields.io/badge/OJS-3.5.0.6%2B-brightgreen" alt="OJS 3.5.0.6+" /></a>
-  <a href="version.xml"><img src="https://img.shields.io/badge/version-5.4.3.1-blue" alt="Version 5.4.3.1" /></a>
+  <a href="version.xml"><img src="https://img.shields.io/badge/version-5.5.0.0-blue" alt="Version 5.5.0.0" /></a>
   <a href="#tool-reference"><img src="https://img.shields.io/badge/tools-135%20(90%20core%20%2B%2045%20bridges)-blueviolet" alt="135 Tools (90 core + 45 bridges)" /></a>
   <a href="https://modelcontextprotocol.io"><img src="https://img.shields.io/badge/MCP-2025--11--25-purple" alt="MCP 2025-11-25" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-lightgrey" alt="License GPL-3.0" /></a>
@@ -20,6 +20,7 @@
   <a href="#architecture--protocol">Architecture</a> ·
   <a href="#security-governance--audit">Security</a> ·
   <a href="#login-as-impersonation-reviewer--author-workflows">Login As</a> ·
+  <a href="#resources--prompts">Resources & Prompts</a> ·
   <a href="#tool-reference">Tool Reference</a> ·
   <a href="#client-setup">Client Setup</a> ·
   <a href="#development-testing--ci">Development</a>
@@ -39,6 +40,7 @@ MCP OJS embeds a stateless Streamable HTTP MCP server right inside OJS 3.5 — n
 | Capability | Details |
 | :--- | :--- |
 | **135 Tools Across 18 Categories** | **90 core tools** covering editorial triage (`get_my_tasks`), submissions, decisions, peer review, reviewer & author self-service, discussions, publishing, galleys, issues, DOIs, users, settings, payments, stats, and plugins — plus **45 bridge tools** across **27 OJSBR ecosystem plugins**. |
+| **Resources & Prompts** | Attach the files of submissions and the policies of a journal from the client's own menu, and start a decision letter or a reviewer invitation with a slash command. Same limits as the tools. |
 | **Zero OJS Core Modifications** | Delegates directly to OJS 3.5 repositories, forms, decision steps, policies, and mailers (`Repo::publication()->publish()`, `AddParticipantForm`, reviewer forms, etc.) so emails, activity logs, and notifications stay identical to the UI. |
 | **Per-Agent Scoped Credentials** | Issue as many named Bearer tokens (`ojsmcp_…`) as you need ("Codex – production", "Cloud – staging"). Each token is SHA-256 hashed at rest, scoped to specific journals and tools, and re-authorized live against OJS roles on every call. |
 | **Preview-Before-Write Safety** | Every mutating tool (`✎`) validates through OJS core and returns a preview first (including planned emails and file promotions). Changes apply only when re-invoked with `confirm=true`. |
@@ -52,7 +54,7 @@ MCP OJS embeds a stateless Streamable HTTP MCP server right inside OJS 3.5 — n
 
 | Application | Branch | Plugin Release | Tested On |
 | :--- | :--- | :--- | :--- |
-| OJS 3.5.x | [`stable-3_5_0`](../../tree/stable-3_5_0) *(default)* | `5.4.3.1` | OJS **3.5.0.6** (`pkp-lib 3_5_0-6`), PHP 8.2 / 8.3, MariaDB 11.4 / MySQL / PostgreSQL |
+| OJS 3.5.x | [`stable-3_5_0`](../../tree/stable-3_5_0) *(default)* | `5.5.0.0` | OJS **3.5.0.6** (`pkp-lib 3_5_0-6`), PHP 8.2 / 8.3, MariaDB 11.4 / MySQL / PostgreSQL |
 
 The first number of the version identifies the OJS line (`5.x` = OJS 3.5). OMP and OPS are not supported.
 
@@ -88,7 +90,7 @@ Choose one installation source:
   ```
 - **Package locally from source:**
   ```bash
-  git archive --format=tar.gz --prefix="mcpOjs/" -o mcpOjs-5.4.3.1.tar.gz HEAD
+  git archive --format=tar.gz --prefix="mcpOjs/" -o mcpOjs-5.5.0.0.tar.gz HEAD
   ```
 
 Then install it into OJS:
@@ -276,7 +278,7 @@ flowchart TD
 ```
 
 - **Transport:** Stateless Streamable HTTP (no `Mcp-Session-Id`). JSON-RPC 2.0 batches are accepted. Server-initiated `GET` streams are not offered (`405`), as permitted by the MCP specification.
-- **Methods:** `initialize`, `ping`, `tools/list`, `tools/call` (plus empty `resources/list` and `prompts/list`).
+- **Methods:** `initialize`, `ping`, `tools/list`, `tools/call`, `resources/list`, `resources/templates/list`, `resources/read`, `prompts/list`, `prompts/get`.
 - **Protocol Revisions:** `2025-11-25`, `2025-06-18`, `2025-03-26`, and `2024-11-05`.
 - **Server-Sent Events (SSE):** When the request's `Accept` header includes `text/event-stream`, responses stream over SSE. If `params._meta.progressToken` is supplied, the server emits `notifications/progress` events during execution (text extraction, DOI assignment and deposit, issue publication) followed by the final JSON-RPC response.
 - **Filtered Discovery:** `tools/list` exposes only the tools enabled on the credential that the active account can run in at least one permitted journal. Every call is still re-authorized independently.
@@ -346,6 +348,26 @@ Open **Settings › MCP OJS › Audit log** (filterable by credential, result, t
 - **Recorded metadata:** Timestamp, credential, owner account, acting account (`acting_user_id`), acting manager (credential changes), journal, tool, submission ID, result, error code, IP, user agent, duration, and **identifiers/options only** (`journal`, `submissionId`, `decision`, `reviewAssignmentId`, `actAs`, `targetUserId`, `recommendation`, `saveDraft`, `confirm`, etc.).
 - **Never recorded:** Tokens, titles, abstracts, messages, review comments, decline reasons, email bodies, or file contents. Anything shaped like a token is redacted. Entries have no foreign keys and outlive revoked credentials, deleted users, and removed journals.
 - **Site-wide defaults:** **120 tool calls/minute** per credential and **20 MB** maximum file size read/uploaded by file tools (both configurable by site administrators in *Settings*).
+
+---
+
+## Resources & Prompts
+
+Tools are for the agent to call; resources and prompts are for the person to pick. How they look depends on the client: Claude Code lists resources after `@` and prompts after `/` (`/mcp__ojs__decision_letter`). Clients without them lose nothing, since the tools do the same.
+
+| Resource | Address | Needs |
+| :--- | :--- | :--- |
+| Files of submissions | `ojs://{journal}/submissions/{submissionId}/files/{fileId}` | `list_submissions`, `list_submission_files`, `get_submission_file` |
+| Policies of a journal, as Markdown | `ojs://{journal}/policies` | `get_journal_settings` (managers) |
+
+| Prompt | Arguments | What it does |
+| :--- | :--- | :--- |
+| `decision_letter` | `submissionId`, `decision`, `notes`, `language`, `journal` | Writes the letter to the authors from the reviews and records the decision you gave. Without `decision` it proposes one and records nothing. |
+| `reviewer_invitation` | `submissionId`, `reviewer`, `agreed`, `reviewDueDate`, `notes`, `language`, `journal` | Checks the reviewer you name for conflicts and assigns them with the message. Without `reviewer` it suggests people and invites nobody. `agreed=yes` is for someone who already said yes. |
+
+- **Same limits as the tools.** Reading a resource is a call of the tool in the table: the token, the roles of the account, the rate limit and the audit log apply. A token without those tools gets neither listed. Existing tokens need no change.
+- **Only the submission number is required.** `journal` is needed when the token has more than one.
+- **What others wrote never goes into a prompt.** A prompt reaches the agent as your own words, so it holds no text of manuscripts or reviews; the agent reads those with the tools, as material.
 
 ---
 
@@ -652,7 +674,7 @@ python3 tools/dev/impersonation_workflow_test.py "$TOKEN3"
 - **Queued DOI deposits:** Deposits execute through OJS's job runner (`list_dois` reports progress/outcome). Registration agency credentials must still be configured in the agency plugin.
 - **Payments scope:** Covers fees, settings, completed payments, and publication fee status. Subscriptions (types, individual, and institutional) are not yet supported.
 - **People management:** Invitations follow the OJS 3.5 email acceptance flow; passwords can never be set by agents, and user edits require `Validation::canAdminister()`.
-- **Protocol scope:** Tools only; no MCP resources or prompts yet (see the roadmap), and no server-initiated (`GET`) event stream.
+- **Protocol scope:** No resource subscriptions, no argument completion, and no server-initiated (`GET`) event stream.
 - **File handling:** Transfers use base64 within the configured size limit. PDF and Word text extraction depends on OJS `[search]` helper binaries (see [Quick Start](#quick-start)).
 - **Language:** The management UI, documentation, and tool descriptions sent to agents are English-only.
 
@@ -661,9 +683,8 @@ python3 tools/dev/impersonation_workflow_test.py "$TOKEN3"
 1. **OAuth 2.1** authorization (MCP authorization spec) so that each person signs in with their own OJS account instead of sharing a token, and for clients that only take OAuth, with per-journal and per-tool consent.
 2. Rule-based editor assignment suggestions (section, keywords, workload) and similarity-based reviewer suggestions.
 3. Reader notifications and pubId assignment on issue publication; issue and galley DOIs; subscriptions.
-4. MCP prompts (decision letters, reviewer invitations) and resources (submission files, journal policies), for clients that offer them in menus. Agents already do all of this with tools: `record_decision`, `assign_reviewer`, `get_submission_file`, `get_journal_settings`.
-5. IP allow-lists, per-credential rate limits, CSV audit log export, and retention policies.
-6. Publication in the PKP Plugin Gallery.
+4. IP allow-lists, per-credential rate limits, CSV audit log export, and retention policies.
+5. Publication in the PKP Plugin Gallery.
 
 > Publishing, declining, and emailing are already implemented and pass through preview/confirmation unless explicitly disabled on a credential.
 

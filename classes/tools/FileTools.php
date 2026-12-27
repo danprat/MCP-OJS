@@ -19,6 +19,7 @@ namespace APP\plugins\generic\mcpOjs\classes\tools;
 use APP\core\Application;
 use APP\facades\Repo;
 use APP\notification\NotificationManager;
+use APP\plugins\generic\mcpOjs\classes\mcp\Resources;
 use APP\plugins\generic\mcpOjs\classes\mcp\ToolContext;
 use APP\plugins\generic\mcpOjs\classes\mcp\ToolDefinition;
 use APP\plugins\generic\mcpOjs\classes\mcp\ToolError;
@@ -251,7 +252,7 @@ class FileTools
             return $summary + ['format' => 'file', '_mcpContent' => [[
                 'type' => 'resource',
                 'resource' => [
-                    'uri' => 'ojs://' . $ctx->context()->getPath() . '/submissions/' . $submission->getId() . '/files/' . $file->getId(),
+                    'uri' => Resources::fileUri($ctx->context()->getPath(), $submission->getId(), $file->getId()),
                     'mimeType' => $info->mimetype ?: 'application/octet-stream',
                     'blob' => base64_encode($content),
                 ],
