@@ -233,7 +233,7 @@ SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1
 - **Claude Code:** `cp -r skills/kelola-jurnal-ojs ~/.claude/skills/`
 - **Claude apps:** zip the folder `kelola-jurnal-ojs` and upload it where you manage your skills.
 
-Its script `scripts/kirim_berkas.py` uploads files without passing them through the conversation. It needs Python 3 and the environment variables `OJS_MCP_URL` and `OJS_MCP_TOKEN`. The skill is not part of the plugin package.
+Its script `scripts/kirim_berkas.py` uploads files without passing them through the conversation. It needs Python 3 and the environment variables `OJS_MCP_URL` and `OJS_MCP_TOKEN`. The skill is not part of the plugin package. See [`skills/README.md`](skills/README.md) (in Indonesian) for setup and examples.
 
 ---
 
