@@ -4,6 +4,7 @@
 /cypress export-ignore
 /tests export-ignore
 /tools export-ignore
+/skills export-ignore
 error_log export-ignore
 /docs/*.png export-ignore
 /docs/*.jpg export-ignore

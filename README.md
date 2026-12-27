@@ -226,6 +226,15 @@ SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1
 
 </details>
 
+### 4. Add the Journal Management Skill (optional)
+
+[`skills/kelola-jurnal-ojs`](skills/kelola-jurnal-ojs) is a Claude skill, written in Indonesian, for running a journal with these tools: daily check, screening, reviewers, decisions, publishing, DOIs and accounts. It adds what the tool descriptions do not say: the order of the work, when to stop and ask, and what must not reach authors or reviewers.
+
+- **Claude Code:** `cp -r skills/kelola-jurnal-ojs ~/.claude/skills/`
+- **Claude apps:** zip the folder `kelola-jurnal-ojs` and upload it where you manage your skills.
+
+Its script `scripts/kirim_berkas.py` uploads files without passing them through the conversation. It needs Python 3 and the environment variables `OJS_MCP_URL` and `OJS_MCP_TOKEN`. The skill is not part of the plugin package.
+
 ---
 
 ## Architecture & Protocol
